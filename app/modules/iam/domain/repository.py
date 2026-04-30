@@ -1,0 +1,23 @@
+from __future__ import annotations
+
+import uuid
+from typing import Protocol
+
+from app.modules.iam.domain.entities import RefreshToken, User
+
+
+class UserRepository(Protocol):
+    async def find_by_id(self, user_id: uuid.UUID) -> User | None: ...
+    async def find_by_email(self, email: str) -> User | None: ...
+    async def save(self, user: User) -> User: ...
+
+
+class RefreshTokenRepository(Protocol):
+    async def save(self, token: RefreshToken) -> RefreshToken: ...
+    async def find_by_token_hash(
+        self, token_hash: str
+    ) -> RefreshToken | None: ...
+    async def find_by_user_id_and_revoke_all(
+        self, user_id: uuid.UUID
+    ) -> None: ...
+    async def revoke(self, token: RefreshToken) -> None: ...

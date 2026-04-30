@@ -1,3 +1,4 @@
+import asyncio
 from logging.config import fileConfig
 
 from alembic import context
@@ -9,12 +10,20 @@ from app.shared.db.base import Base
 from app.shared.kernel.config import settings
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+
+if settings.database_url:
+    config.set_main_option("sqlalchemy.url", settings.database_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+
+
+def include_name(name: str, type_: str, parent_names: dict) -> bool:
+    if type_ == "table":
+        return not name.startswith("alembic_")
+    return True
 
 
 def run_migrations_offline() -> None:
@@ -25,7 +34,6 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         compare_type=True,
     )
-
     with context.begin_transaction():
         context.run_migrations()
 
@@ -35,8 +43,8 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
+        include_name=include_name,
     )
-
     with context.begin_transaction():
         context.run_migrations()
 
@@ -47,15 +55,12 @@ async def run_migrations_online() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
-
     await connectable.dispose()
 
 
 if context.is_offline_mode():
     run_migrations_offline()
 else:
-    import asyncio
     asyncio.run(run_migrations_online())

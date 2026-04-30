@@ -1,17 +1,25 @@
+from __future__ import annotations
+
 from fastapi import APIRouter, FastAPI
 
-from app.shared.api.responses import success_response
+from app.modules.channels.whatsapp.api.router import router as whatsapp_router
+from app.modules.health.api.router import router as health_router
+from app.modules.iam.api.router import router as auth_router
+from app.modules.onboarding.api.router import router as onboarding_router
+from app.modules.tenants.api.router import router as workspaces_router
+from app.shared.kernel.config import settings
 
-health_router = APIRouter(tags=["Health"])
+root_router = APIRouter()
+root_router.include_router(health_router, tags=["Health"])
 
-
-@health_router.get("/health")
-async def health_check():
-    return success_response(
-        message="Service is healthy",
-        data={"status": "ok"},
-    )
+api_v1_router = APIRouter(prefix=settings.api_v1_prefix)
 
 
 def register_routes(app: FastAPI) -> None:
-    app.include_router(health_router)
+    app.include_router(root_router)
+
+    api_v1_router.include_router(auth_router)
+    api_v1_router.include_router(workspaces_router)
+    api_v1_router.include_router(onboarding_router)
+    api_v1_router.include_router(whatsapp_router)
+    app.include_router(api_v1_router)
