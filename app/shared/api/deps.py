@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.db.session import get_db
-from app.shared.kernel.exceptions import UnauthorizedException
+from app.shared.kernel.exceptions import ForbiddenException, UnauthorizedException
 from app.shared.kernel.security import decode_token
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -37,3 +37,68 @@ async def get_current_user_id(
     if claims.get("type") != "access":
         raise UnauthorizedException("Invalid token type")
     return uuid.UUID(claims["sub"])
+
+
+# ── Admin auth dependencies ───────────────────────────────────────
+
+
+async def get_current_user_entity(
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+):
+    """Return the full User entity (dataclass) for the authenticated user."""
+    from sqlalchemy import select
+
+    from app.modules.iam.infrastructure.models import UserModel
+    from app.modules.iam.infrastructure.repository import _to_user
+
+    result = await db.execute(select(UserModel).where(UserModel.id == user_id))
+    model = result.scalar_one_or_none()
+    if model is None:
+        raise UnauthorizedException("User not found")
+    return _to_user(model)
+
+
+async def require_platform_admin(
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+) -> None:
+    """Raise ForbiddenException unless the caller is a platform admin."""
+    from sqlalchemy import select
+
+    from app.modules.iam.infrastructure.models import UserModel
+
+    result = await db.execute(
+        select(UserModel.is_platform_admin, UserModel.is_super_admin).where(
+            UserModel.id == user_id
+        )
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise UnauthorizedException("User not found")
+    is_pa, is_sa = row
+    if not is_pa and not is_sa:
+        raise ForbiddenException("Platform admin privileges required")
+
+
+async def require_super_admin(
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+) -> bool:
+    """Raise ForbiddenException unless the caller is a super admin.
+    Returns True so downstream handlers can use the flag directly.
+    """
+    from sqlalchemy import select
+
+    from app.modules.iam.infrastructure.models import UserModel
+
+    result = await db.execute(
+        select(UserModel.is_super_admin).where(UserModel.id == user_id)
+    )
+    row = result.one_or_none()
+    if row is None:
+        raise UnauthorizedException("User not found")
+    is_sa = row[0]
+    if not is_sa:
+        raise ForbiddenException("Super admin privileges required")
+    return True

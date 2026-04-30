@@ -19,6 +19,11 @@ def _to_user(model: UserModel) -> User:
         full_name=model.full_name,
         email_verified=model.email_verified,
         is_active=model.is_active,
+        is_platform_admin=model.is_platform_admin,
+        is_super_admin=model.is_super_admin,
+        is_banned=model.is_banned,
+        banned_at=model.banned_at,
+        banned_reason=model.banned_reason,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -61,6 +66,11 @@ class SqlUserRepository:
             full_name=user.full_name,
             email_verified=user.email_verified,
             is_active=user.is_active,
+            is_platform_admin=user.is_platform_admin,
+            is_super_admin=user.is_super_admin,
+            is_banned=user.is_banned,
+            banned_at=user.banned_at,
+            banned_reason=user.banned_reason,
         )
         self._session.add(model)
         await self._session.flush()

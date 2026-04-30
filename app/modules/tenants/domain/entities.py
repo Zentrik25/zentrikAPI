@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import StrEnum
 
 
@@ -28,6 +28,8 @@ class Workspace:
     slug: str
     owner_user_id: uuid.UUID
     status: WorkspaceStatus = WorkspaceStatus.ACTIVE
+    suspended_at: datetime | None = None
+    suspended_reason: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -45,3 +47,13 @@ class Workspace:
 
     def transition_status(self, new_status: WorkspaceStatus) -> None:
         self.status = new_status
+
+    def suspend(self, reason: str | None = None) -> None:
+        self.status = WorkspaceStatus.SUSPENDED
+        self.suspended_at = datetime.now(timezone.utc)
+        self.suspended_reason = reason
+
+    def activate(self) -> None:
+        self.status = WorkspaceStatus.ACTIVE
+        self.suspended_at = None
+        self.suspended_reason = None

@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import ForeignKey, String, Uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.tenants.domain.entities import WorkspaceStatus
@@ -33,4 +35,10 @@ class WorkspaceModel(Base, TimestampMixin):
         default=WorkspaceStatus.ACTIVE.value,
         nullable=False,
         index=True,
+    )
+    suspended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+    suspended_reason: Mapped[str | None] = mapped_column(
+        String(512), nullable=True, default=None
     )

@@ -13,6 +13,7 @@ from app.modules.iam.api.schemas import (
 )
 from app.modules.iam.application.services.auth_app_service import AuthAppService
 from app.shared.api.deps import get_current_user_id, get_db_session
+from app.shared.api.errors import forbidden
 from app.shared.api.responses import success_response
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -23,6 +24,11 @@ async def register(
     body: RegisterRequest,
     db: AsyncSession = Depends(get_db_session),
 ):
+    from app.modules.admin.infrastructure.kill_switch import is_registration_enabled
+
+    if not await is_registration_enabled(db):
+        raise forbidden("Registration is currently disabled")
+
     svc = AuthAppService(db)
     user = await svc.register(
         email=body.email,

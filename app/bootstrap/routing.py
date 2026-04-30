@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, FastAPI
 
+from app.modules.admin.api.router import router as admin_router
 from app.modules.channels.whatsapp.api.router import router as whatsapp_router
 from app.modules.health.api.router import router as health_router
 from app.modules.iam.api.router import router as auth_router
@@ -22,4 +23,5 @@ def register_routes(app: FastAPI) -> None:
     api_v1_router.include_router(workspaces_router)
     api_v1_router.include_router(onboarding_router)
     api_v1_router.include_router(whatsapp_router)
+    api_v1_router.include_router(admin_router)
     app.include_router(api_v1_router)

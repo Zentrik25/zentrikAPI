@@ -102,6 +102,12 @@ async def receive_webhook(
         logger.warning("whatsapp_webhook_malformed_json", body_len=len(raw))
         return {"success": True, "message": "ignored"}
 
+    from app.modules.admin.infrastructure.kill_switch import is_webhook_processing_enabled
+
+    if not await is_webhook_processing_enabled(db):
+        logger.info("whatsapp_webhook_skipped_kill_switch")
+        return {"success": True, "message": "webhook processing disabled"}
+
     try:
         svc = WhatsAppAppService(db)
         result = await svc.handle_inbound_webhook(

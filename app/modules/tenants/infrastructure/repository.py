@@ -16,6 +16,8 @@ def _to_entity(model: WorkspaceModel) -> Workspace:
         slug=model.slug,
         owner_user_id=model.owner_user_id,
         status=WorkspaceStatus(model.status),
+        suspended_at=model.suspended_at,
+        suspended_reason=model.suspended_reason,
         created_at=model.created_at,
         updated_at=model.updated_at,
     )
@@ -54,6 +56,8 @@ class SqlWorkspaceRepository:
             slug=workspace.slug,
             owner_user_id=workspace.owner_user_id,
             status=workspace.status.value,
+            suspended_at=workspace.suspended_at,
+            suspended_reason=workspace.suspended_reason,
         )
         self._session.add(model)
         await self._session.flush()
@@ -68,6 +72,8 @@ class SqlWorkspaceRepository:
                 name=workspace.name,
                 slug=workspace.slug,
                 status=workspace.status.value,
+                suspended_at=workspace.suspended_at,
+                suspended_reason=workspace.suspended_reason,
             )
         )
         await self._session.flush()

@@ -13,6 +13,11 @@ class User:
     full_name: str
     email_verified: bool = False
     is_active: bool = True
+    is_platform_admin: bool = False
+    is_super_admin: bool = False
+    is_banned: bool = False
+    banned_at: datetime | None = None
+    banned_reason: str | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -24,6 +29,30 @@ class User:
 
     def verify_email(self) -> None:
         self.email_verified = True
+
+    def ban(self, reason: str | None = None) -> None:
+        self.is_banned = True
+        self.banned_at = datetime.utcnow()
+        self.banned_reason = reason
+
+    def unban(self) -> None:
+        self.is_banned = False
+        self.banned_at = None
+        self.banned_reason = None
+
+    def promote_to_platform_admin(self) -> None:
+        self.is_platform_admin = True
+
+    def demote_from_platform_admin(self) -> None:
+        self.is_platform_admin = False
+        self.is_super_admin = False
+
+    def promote_to_super_admin(self) -> None:
+        self.is_platform_admin = True
+        self.is_super_admin = True
+
+    def demote_from_super_admin(self) -> None:
+        self.is_super_admin = False
 
 
 @dataclass
