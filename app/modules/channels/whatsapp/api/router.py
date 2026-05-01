@@ -26,6 +26,9 @@ from app.modules.channels.whatsapp.infrastructure.http_messaging_gateway import 
 from app.modules.channels.whatsapp.infrastructure.stub_messaging_gateway import (
     StubWhatsAppMessagingGateway,
 )
+from app.modules.inbox.infrastructure.channel_event_sink import (
+    SqlInboxChannelEventSink,
+)
 from app.shared.api.deps import get_current_user_id, get_db_session
 from app.shared.api.errors import forbidden
 from app.shared.api.responses import success_response
@@ -109,7 +112,7 @@ async def receive_webhook(
         return {"success": True, "message": "webhook processing disabled"}
 
     try:
-        svc = WhatsAppAppService(db)
+        svc = WhatsAppAppService(db, event_sink=SqlInboxChannelEventSink(db))
         result = await svc.handle_inbound_webhook(
             payload if isinstance(payload, dict) else {}
         )
@@ -135,7 +138,9 @@ async def send_message(
     db: AsyncSession = Depends(get_db_session),
     gateway: WhatsAppMessagingGateway = Depends(get_messaging_gateway),
 ):
-    svc = WhatsAppAppService(db, gateway=gateway)
+    svc = WhatsAppAppService(
+        db, gateway=gateway, event_sink=SqlInboxChannelEventSink(db)
+    )
     message = await svc.send_text(
         workspace_id=body.workspace_id,
         actor_user_id=user_id,

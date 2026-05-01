@@ -1,27 +1,49 @@
 # Inbox Module
 
-Human handoff and conversation management: flag conversations for human review, assign to team members, conversation status tracking, internal notes.
+Canonical, channel-agnostic conversation and message store. The inbox renders
+a single timeline across channels (today: WhatsApp), tracks conversation
+lifecycle (open / bot_active / needs_human / closed), and surfaces the
+read endpoints and mutations the operator UI needs.
 
 ## Boundaries
 
-- Owns: `conversation_assignments` table, `handoff_queue` table, `internal_notes` table
-- Does NOT own: message storage (→ channels/whatsapp), customer profiles (→ customers), auto-replies (→ agents)
-- Depends on: tenants module, channels/whatsapp for message refs, customers for contact refs
+- Owns: `conversations` table, `inbox_messages` table
+- Will own (future): `conversation_assignments`, `handoff_queue`, `internal_notes`
+- Does NOT own: channel-specific raw payloads (kept on `whatsapp_messages`
+  for idempotency on the wamid level), customer profiles (→ customers),
+  AI reply generation (→ agents)
+- Depends on: tenants module (workspace ownership lookup), iam (users),
+  channel modules to call `record_inbound` / `record_outbound`
 
 ## Files to Inspect First
 
-1. `app/modules/inbox/api/router.py`
-2. `app/modules/inbox/api/schemas.py`
-3. `app/modules/inbox/domain/models.py` — Assignment, HandoffRequest ORM
-4. `app/modules/inbox/application/assignment_service.py` — routing logic
-5. `app/modules/inbox/application/handoff_service.py` — escalation logic
+1. `app/modules/inbox/api/router.py` — REST endpoints under `/api/v1/inbox`
+2. `app/modules/inbox/api/schemas.py` — Pydantic request/response models
+3. `app/modules/inbox/domain/entities.py` — Conversation, Message, statuses
+4. `app/modules/inbox/domain/repository.py` — repository protocols
+5. `app/modules/inbox/application/services/inbox_app_service.py` — composition root
+6. `app/modules/inbox/application/commands/record_message.py` — write path
+7. `app/modules/inbox/infrastructure/models.py` — ORM models
+8. `app/modules/inbox/infrastructure/repository.py` — SQL repositories
 
 ## Local Rules
 
-- Handoff triggers: manual flag, confidence below threshold, guardrail violation, working hours ended, agent escalation keyword.
-- Assignment states: UNASSIGNED, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED.
-- Only ADMIN and MODERATOR roles can assign conversations.
-- Internal notes are not visible to the customer.
+- Conversations are keyed by `(tenant_id, channel, customer_phone)`. The
+  unique constraint plus a re-fetch on `IntegrityError` makes
+  `get_or_create` safe under concurrent inbound webhooks.
+- Messages are idempotent on `(tenant_id, channel, channel_message_id)`.
+  Outbound rows queued before the gateway returns have a NULL
+  `channel_message_id` and always insert.
+- `record_inbound` / `record_outbound` must update
+  `last_message_at` + `last_message_preview` + `last_message_direction`
+  on the parent conversation in the same unit of work.
+- Status transitions: open → bot_active → needs_human → closed (or any
+  jump). The service exposes `update_status` but does not encode
+  workflow rules — those belong in agents/handoff services.
+- `bot_paused` is a soft kill-switch consulted by the agents module
+  before generating an auto-reply. Toggling it is a tenant operation.
+- Every endpoint enforces workspace ownership via the workspace lookup;
+  cross-tenant reads return 403.
 
 ## Test Commands
 
@@ -32,6 +54,6 @@ pytest --cov=app/modules/inbox --cov-report=term
 
 ## Do Not Touch
 
-- Message webhook processing — channels module
-- AI reply generation — agents module
-- Role/permission definitions — tenants module (or IAM)
+- WhatsApp webhook signature verification — channels module
+- AI reply generation or guardrails — agents module
+- Workspace creation / role definitions — tenants module

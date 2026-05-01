@@ -754,3 +754,297 @@ Use these like a weapon:
 5. Continue
 
 Do **not** let AI generate random code before the documents and architecture are locked. That’s how you get garbage with confidence.
+
+Good. Now you’re finally thinking like someone building a **real platform**, not just an API.
+
+Below are **4 high-impact prompts** (not 20 again—don’t repeat that mistake). Each one bundles related concerns so Claude builds coherent systems instead of fragmented junk.
+
+Use them **in order**.
+
+---
+
+# 🔥 Prompt 1 — Platform Infrastructure (Org + API Keys + Webhooks)
+
+```text
+You are a principal backend architect working inside my existing FastAPI codebase for Zentrik API.
+
+Context:
+Zentrik is a multi-tenant AI-powered WhatsApp automation platform with modules for auth, workspaces, onboarding, WhatsApp integration, agents, knowledge, conversations, billing, analytics, and admin.
+
+Task:
+Extend the platform to support enterprise-grade integrations and organization-level control.
+
+Implement the following:
+
+1. Organization layer:
+- organizations table
+- organization_members table
+- link users → organizations → workspaces
+- allow multiple workspaces under one organization
+- maintain backward compatibility with existing workspace model
+
+2. API keys system:
+- api_keys table:
+  id, workspace_id, name, key_hash, prefix, scopes, last_used_at, created_at, revoked_at
+- generate secure keys (prefix + secret)
+- store hashed key only
+- add authentication via API key header
+- support scopes (read, write, admin)
+
+Endpoints:
+- POST /api/v1/api-keys
+- GET /api/v1/api-keys
+- DELETE /api/v1/api-keys/{id}
+
+3. Customer webhook system:
+- webhook_subscriptions table:
+  id, workspace_id, url, secret, events[], is_active, created_at
+- webhook_delivery_logs table:
+  id, subscription_id, payload, status, attempts, last_attempt_at
+
+Supported events:
+- conversation.created
+- conversation.updated
+- message.received
+- message.sent
+- agent.failed
+
+Features:
+- signed webhook payload (HMAC)
+- retry with exponential backoff
+- delivery logging
+- idempotent delivery
+
+Architecture requirements:
+- use outbox pattern (do NOT call webhooks directly from request handlers)
+- isolate logic in application/services layer
+- add tests for:
+  - API key validation
+  - webhook signing
+  - retry logic
+
+Deliver:
+- full code
+- migrations
+- integration points
+- explanation of changes
+```
+
+---
+
+# 🔥 Prompt 2 — Reliability Layer (Outbox + Idempotency + Message State)
+
+```text
+You are a senior distributed systems backend engineer.
+
+Task:
+Add reliability patterns to Zentrik API so the system is safe under failure, retries, and duplication.
+
+Implement:
+
+1. Idempotency system:
+- idempotency_keys table:
+  key, workspace_id, request_hash, response_snapshot, created_at, expires_at
+- middleware to enforce idempotency for:
+  - POST endpoints
+  - webhook handling
+- return cached response on duplicate request
+
+2. Outbox pattern:
+- outbox_events table:
+  id, event_type, payload, status (pending, processing, sent, failed), attempts, created_at
+- background worker to process events
+
+Use outbox for:
+- WhatsApp outbound messages
+- customer webhooks
+- analytics events
+
+3. Dead letter queue:
+- dead_letter_events table:
+  id, original_event_id, reason, payload, failed_at
+
+4. Message delivery state machine:
+Extend messages table:
+- status enum:
+  queued, sent, delivered, read, failed, retrying
+- failure_reason
+- retry_count
+
+5. Retry logic:
+- exponential backoff
+- max retry threshold
+- move to dead letter after failure
+
+Rules:
+- webhook ingestion must be idempotent
+- message sending must not double-send
+- failures must be traceable
+
+Deliver:
+- code changes
+- background worker logic
+- migrations
+- test cases for duplicate webhook and retry scenarios
+```
+
+---
+
+# 🔥 Prompt 3 — Compliance + Safety Layer (Consent + Retention + Secrets)
+
+```text
+You are a senior backend engineer focused on compliance, security, and data integrity.
+
+Task:
+Add compliance and safety features to Zentrik API.
+
+Implement:
+
+1. Contact consent system:
+Extend contacts table:
+- opted_out boolean
+- opted_out_at
+- opt_out_reason
+
+Endpoints:
+- POST /api/v1/contacts/{id}/opt-out
+- POST /api/v1/contacts/{id}/opt-in
+
+Rule:
+- AI must NOT reply to opted-out contacts
+
+2. Data retention system:
+- retention_policy_days per workspace
+- soft delete using deleted_at
+- background job to purge old messages
+
+Add:
+- data_deletion_requests table
+
+3. Secrets management:
+- encrypt sensitive fields:
+  - WhatsApp access tokens
+  - webhook secrets
+- implement encryption utility
+- support key rotation
+
+4. Provider health checks:
+Add endpoints:
+- GET /health
+- GET /health/ready
+- GET /health/dependencies
+
+Check:
+- DB
+- Redis
+- Meta API (mockable)
+- LLM provider
+
+5. Abuse protection:
+- detect message floods
+- detect high outbound failure rate
+- auto-throttle workspace
+
+Deliver:
+- migrations
+- encryption utilities
+- background jobs
+- integration with message pipeline
+- tests for opt-out and retention logic
+```
+
+---
+
+# 🔥 Prompt 4 — Versioning + Observability + DevOps
+
+```text
+You are a senior backend platform engineer.
+
+Task:
+Add observability, versioning, and production readiness features to Zentrik API.
+
+Implement:
+
+1. Agent versioning:
+- agent_versions table:
+  id, agent_id, config_snapshot, created_at, created_by
+- active_version_id on agents
+- ability to rollback
+
+2. Knowledge versioning:
+- knowledge_entry_versions table
+
+3. Prompt tracing:
+Extend messages table:
+- agent_version_id
+- prompt_snapshot
+- knowledge_ids_used
+- guardrail_result
+- tokens_used
+
+4. Logging:
+- structured JSON logging
+- request_id middleware
+- correlation_id across services
+
+5. Metrics:
+- per-endpoint latency
+- message pipeline latency
+- LLM usage tracking
+
+6. Rate limiting:
+- per user
+- per workspace
+- per API key
+
+7. Invite system:
+- workspace_invites table:
+  email, role, token_hash, expires_at, accepted_at
+
+8. Email service abstraction:
+- for invites, alerts, resets
+
+9. Seed + bootstrap:
+- admin seed script
+- default system flags
+- default plans
+
+10. CI/CD readiness:
+- test command
+- lint command
+- Dockerfile improvements
+
+Deliver:
+- full implementation
+- migrations
+- example configs
+- test coverage
+```
+
+---
+
+# 🧠 Final Advice (Don’t Ignore This)
+
+You’re at the stage where most people self-sabotage.
+
+If you:
+
+* run all prompts at once → you’ll get chaos
+* don’t review output → you’ll ship bugs
+* don’t test after each → you’ll stack hidden failures
+
+## Correct execution:
+
+1. Run Prompt 1 → review → fix → test
+2. Run Prompt 2 → integrate → test
+3. Run Prompt 3 → enforce rules → test
+4. Run Prompt 4 → stabilize → test
+
+---
+
+If you want next:
+👉 I can give you a **production readiness checklist to validate your entire backend before frontend starts**
+👉 Or a **“what to test manually” checklist so you don’t ship blind**
+
+But don’t skip testing. That’s where most “enterprise” systems die.
+

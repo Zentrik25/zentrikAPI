@@ -61,6 +61,7 @@ class UserResponse(BaseModel):
 
 class WorkspaceSummary(BaseModel):
     """Lightweight workspace stitched into user detail."""
+    model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     name: str
     slug: str
@@ -131,6 +132,7 @@ class SystemMetricsResponse(BaseModel):
 
 
 class UsageEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     workspace_id: uuid.UUID
     workspace_name: str
     message_count: int

@@ -24,6 +24,12 @@ from app.shared.kernel.exceptions import (
     NotFoundException,
     ValidationException,
 )
+from app.shared.kernel.messaging_events import (
+    ChannelMessageEventSink,
+    NullChannelMessageEventSink,
+)
+
+WHATSAPP_CHANNEL = "whatsapp"
 
 
 @dataclass
@@ -41,11 +47,15 @@ class SendTextMessageHandler:
         messages: WhatsAppMessageRepository,
         workspaces: WorkspaceLookup,
         gateway: WhatsAppMessagingGateway,
+        event_sink: ChannelMessageEventSink | None = None,
     ) -> None:
         self._configs = configs
         self._messages = messages
         self._workspaces = workspaces
         self._gateway = gateway
+        self._sink: ChannelMessageEventSink = (
+            event_sink if event_sink is not None else NullChannelMessageEventSink()
+        )
 
     async def handle(self, cmd: SendTextMessageCommand) -> WhatsAppMessage:
         workspace = await self._workspaces.find(cmd.workspace_id)
@@ -103,12 +113,26 @@ class SendTextMessageHandler:
                 body=cmd.body,
             )
         except WhatsAppGatewayError as exc:
-            await self._messages.stamp_outbound_result(
+            stamped_failed = await self._messages.stamp_outbound_result(
                 message_id=saved.id,
                 wamid=None,
                 status=MessageStatus.FAILED,
                 error_code=exc.code,
                 error_message=exc.message,
+            )
+            await self._sink.on_channel_outbound(
+                tenant_id=cmd.workspace_id,
+                channel=WHATSAPP_CHANNEL,
+                customer_phone=cmd.to_phone,
+                business_phone=config.display_phone_number,
+                channel_message_id=None,
+                text_body=cmd.body,
+                message_type=MessageType.TEXT.value,
+                status=MessageStatus.FAILED.value,
+                raw_payload=(stamped_failed.raw_payload if stamped_failed else {}),
+                error_code=exc.code,
+                error_message=exc.message,
+                sent_by_user_id=cmd.actor_user_id,
             )
             raise AppException(
                 exc.message, status_code=502, error_code=exc.code
@@ -119,5 +143,19 @@ class SendTextMessageHandler:
             wamid=result.wamid,
             status=MessageStatus.SENT,
             raw_response=result.raw_response,
+        )
+        await self._sink.on_channel_outbound(
+            tenant_id=cmd.workspace_id,
+            channel=WHATSAPP_CHANNEL,
+            customer_phone=cmd.to_phone,
+            business_phone=config.display_phone_number,
+            channel_message_id=result.wamid,
+            text_body=cmd.body,
+            message_type=MessageType.TEXT.value,
+            status=MessageStatus.SENT.value,
+            raw_payload=result.raw_response or {},
+            error_code=None,
+            error_message=None,
+            sent_by_user_id=cmd.actor_user_id,
         )
         return stamped or saved

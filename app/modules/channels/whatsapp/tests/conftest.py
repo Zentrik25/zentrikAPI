@@ -35,6 +35,10 @@ from app.modules.channels.whatsapp.domain.messaging_gateway import (
     WhatsAppGatewayError,
     WhatsAppMessagingGateway,
 )
+from app.modules.admin.infrastructure.models import (  # noqa: F401
+    AdminActionModel,
+    SystemFlagModel,
+)
 from app.modules.channels.whatsapp.infrastructure.models import (  # noqa: F401
     WhatsAppConfigModel,
     WhatsAppMessageModel,
@@ -42,6 +46,10 @@ from app.modules.channels.whatsapp.infrastructure.models import (  # noqa: F401
 from app.modules.iam.infrastructure.models import (  # noqa: F401
     RefreshTokenModel,
     UserModel,
+)
+from app.modules.inbox.infrastructure.models import (  # noqa: F401
+    ConversationModel,
+    MessageModel,
 )
 from app.modules.onboarding.infrastructure.models import (  # noqa: F401
     OnboardingSessionModel,

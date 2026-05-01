@@ -7,6 +7,7 @@ from typing import Any
 from app.modules.channels.whatsapp.domain.entities import (
     MessageDirection,
     MessageStatus,
+    WhatsAppConfig,
     WhatsAppMessage,
 )
 from app.modules.channels.whatsapp.domain.payload_parser import (
@@ -19,6 +20,12 @@ from app.modules.channels.whatsapp.domain.repository import (
     WhatsAppMessageRepository,
 )
 from app.shared.kernel.logging import get_logger
+from app.shared.kernel.messaging_events import (
+    ChannelMessageEventSink,
+    NullChannelMessageEventSink,
+)
+
+WHATSAPP_CHANNEL = "whatsapp"
 
 logger = get_logger(__name__)
 
@@ -43,9 +50,13 @@ class HandleInboundWebhookHandler:
         self,
         configs: WhatsAppConfigRepository,
         messages: WhatsAppMessageRepository,
+        event_sink: ChannelMessageEventSink | None = None,
     ) -> None:
         self._configs = configs
         self._messages = messages
+        self._sink: ChannelMessageEventSink = (
+            event_sink if event_sink is not None else NullChannelMessageEventSink()
+        )
 
     async def handle(self, payload: dict[str, Any]) -> HandleInboundResult:
         parsed = parse_inbound_payload(payload)
@@ -53,11 +64,22 @@ class HandleInboundWebhookHandler:
         received = duplicates = applied = unmatched = 0
 
         for inbound in parsed.messages:
-            saved = await self._persist_inbound(inbound)
+            saved, config = await self._persist_inbound(inbound)
             if saved is None:
                 duplicates += 1
             else:
                 received += 1
+                if config is not None:
+                    await self._sink.on_channel_inbound(
+                        tenant_id=saved.tenant_id,
+                        channel=WHATSAPP_CHANNEL,
+                        customer_phone=saved.from_phone or "",
+                        business_phone=config.display_phone_number,
+                        channel_message_id=saved.wamid,
+                        text_body=saved.text_body,
+                        message_type=saved.message_type.value,
+                        raw_payload=saved.raw_payload,
+                    )
 
         for status in parsed.statuses:
             if await self._apply_status(status):
@@ -75,7 +97,7 @@ class HandleInboundWebhookHandler:
 
     async def _persist_inbound(
         self, inbound: ParsedInboundMessage
-    ) -> WhatsAppMessage | None:
+    ) -> tuple[WhatsAppMessage | None, WhatsAppConfig | None]:
         config = await self._configs.find_by_phone_number_id(
             inbound.phone_number_id
         )
@@ -86,7 +108,7 @@ class HandleInboundWebhookHandler:
                 phone_number_id=inbound.phone_number_id,
                 wamid=inbound.wamid,
             )
-            return None
+            return None, None
 
         message = WhatsAppMessage(
             id=uuid.uuid4(),
@@ -101,16 +123,27 @@ class HandleInboundWebhookHandler:
             text_body=inbound.text_body,
             raw_payload=inbound.raw,
         )
-        return await self._messages.save_idempotent(message)
+        saved = await self._messages.save_idempotent(message)
+        return saved, config
 
     async def _apply_status(self, status: ParsedStatusUpdate) -> bool:
         tenant_id = await self._messages.find_tenant_by_wamid(status.wamid)
         if tenant_id is None:
             return False
-        return await self._messages.update_status_by_wamid(
+        updated = await self._messages.update_status_by_wamid(
             tenant_id=tenant_id,
             wamid=status.wamid,
             status=status.status,
             error_code=status.error_code,
             error_message=status.error_message,
         )
+        if updated:
+            await self._sink.on_channel_status_update(
+                tenant_id=tenant_id,
+                channel=WHATSAPP_CHANNEL,
+                channel_message_id=status.wamid,
+                status=status.status.value,
+                error_code=status.error_code,
+                error_message=status.error_message,
+            )
+        return updated

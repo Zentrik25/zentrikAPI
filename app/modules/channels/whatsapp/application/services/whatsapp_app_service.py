@@ -27,6 +27,7 @@ from app.modules.channels.whatsapp.infrastructure.stub_messaging_gateway import 
 from app.modules.channels.whatsapp.infrastructure.workspace_lookup import (
     SqlWorkspaceLookup,
 )
+from app.shared.kernel.messaging_events import ChannelMessageEventSink
 
 
 class WhatsAppAppService:
@@ -41,15 +42,18 @@ class WhatsAppAppService:
         self,
         session: AsyncSession,
         gateway: WhatsAppMessagingGateway | None = None,
+        event_sink: ChannelMessageEventSink | None = None,
     ) -> None:
         configs = SqlWhatsAppConfigRepository(session)
         messages = SqlWhatsAppMessageRepository(session)
         workspaces = SqlWorkspaceLookup(session)
         messaging: WhatsAppMessagingGateway = gateway or StubWhatsAppMessagingGateway()
 
-        self._inbound = HandleInboundWebhookHandler(configs, messages)
+        self._inbound = HandleInboundWebhookHandler(
+            configs, messages, event_sink=event_sink
+        )
         self._send = SendTextMessageHandler(
-            configs, messages, workspaces, messaging
+            configs, messages, workspaces, messaging, event_sink=event_sink
         )
 
     async def handle_inbound_webhook(
