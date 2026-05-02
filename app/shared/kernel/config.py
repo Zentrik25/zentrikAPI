@@ -58,6 +58,14 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:3000"],
         alias="ALLOWED_ORIGINS",
     )
+    trusted_hosts: list[str] = Field(
+        default_factory=lambda: ["localhost", "127.0.0.1"],
+        alias="TRUSTED_HOSTS",
+    )
+    trusted_proxy_ips: list[str] = Field(
+        default_factory=list,
+        alias="TRUSTED_PROXY_IPS",
+    )
 
     # -- Meta / WhatsApp (optional at bootstrap) --
     meta_app_id: str | None = Field(default=None, alias="META_APP_ID")

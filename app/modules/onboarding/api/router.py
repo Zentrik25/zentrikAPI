@@ -18,8 +18,9 @@ from app.modules.onboarding.application.services.onboarding_app_service import (
 from app.modules.onboarding.domain.meta_gateway import MetaGateway
 from app.modules.onboarding.infrastructure.http_meta_gateway import HttpMetaGateway
 from app.modules.onboarding.infrastructure.stub_meta_gateway import StubMetaGateway
+from app.modules.onboarding.infrastructure.workspace_lookup import SqlWorkspaceLookup
 from app.shared.api.deps import get_current_user_id, get_db_session
-from app.shared.api.errors import not_found
+from app.shared.api.errors import forbidden, not_found
 from app.shared.api.responses import success_response
 from app.shared.clients.meta import build_oauth_url
 from app.shared.kernel.config import settings
@@ -115,11 +116,25 @@ async def get_onboarding_status(
     )
 
 
+# TODO: Deprecate and remove this endpoint. POST /start already returns the
+# meta_oauth_url in its response when redirect_uri is provided, making this
+# endpoint redundant. It is kept for now to avoid breaking existing
+# integrations — schedule removal for a future sprint.
 @router.get("/meta-oauth-url")
 async def get_meta_oauth_url(
+    workspace_id: uuid.UUID = Query(...),
     state_token: str = Query(..., min_length=10, max_length=128),
     redirect_uri: str = Query(..., min_length=1, max_length=512),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
 ):
+    workspace_lookup = SqlWorkspaceLookup(db)
+    workspace = await workspace_lookup.find(workspace_id)
+    if workspace is None:
+        raise not_found("Workspace not found")
+    if workspace.owner_user_id != user_id:
+        raise forbidden("Only the workspace owner can generate an OAuth URL")
+
     try:
         url = build_oauth_url(state_token=state_token, redirect_uri=redirect_uri)
     except Exception:

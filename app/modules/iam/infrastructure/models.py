@@ -28,6 +28,12 @@ class UserModel(Base, TimestampMixin):
     banned_reason: Mapped[str | None] = mapped_column(
         String(512), nullable=True, default=None
     )
+    failed_login_attempts: Mapped[int] = mapped_column(
+        default=0, nullable=False
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
 
 
 class RefreshTokenModel(Base, TimestampMixin):
@@ -40,9 +46,30 @@ class RefreshTokenModel(Base, TimestampMixin):
         nullable=False,
     )
     token_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    family_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, index=True, nullable=False
+    )
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
     revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, default=None
+    )
+
+
+class PasswordResetModel(Base, TimestampMixin):
+    __tablename__ = "password_resets"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    token_hash: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True, default=None
     )

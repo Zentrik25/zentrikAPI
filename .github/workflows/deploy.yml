@@ -1,0 +1,30 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+
+jobs:
+  deploy:
+    name: Deploy to production
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run database migrations
+        run: echo "TODO: alembic upgrade heads"
+
+      - name: Build and push Docker image
+        run: echo "TODO: docker build && docker push"
+
+      - name: Deploy
+        run: echo "TODO: deploy to hosting platform (Fly.io / Render / Vercel / etc.)"
+
+      - name: Smoke test
+        run: echo "TODO: curl health endpoint"

@@ -1,0 +1,13 @@
+[allowlist]
+  description = "Global allowlist"
+  paths = [
+    # Placeholder values for documentation — never real secrets.
+    ".env.example",
+    # CI workflow contains a test-only secret key.
+    ".github/workflows/ci.yml",
+    # Test fixture tokens are intentionally fake and never valid.
+    "app/modules/*/tests/conftest.py",
+    "app/modules/*/tests/*.py",
+    "tests/conftest.py",
+    "scripts/test_admin_endpoints.py",
+  ]

@@ -7,6 +7,9 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import redis.asyncio as aioredis
+
+from app.shared.cache.redis import get_redis_client_or_fail
 from app.shared.db.session import get_db
 from app.shared.kernel.exceptions import ForbiddenException, UnauthorizedException
 from app.shared.kernel.security import decode_token
@@ -18,6 +21,15 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
     """FastAPI dependency that provides an async DB session per request."""
     async for session in get_db():
         yield session
+
+
+async def get_redis_blacklist() -> aioredis.Redis:
+    """Return a Redis client for token blacklisting.
+
+    Fails-closed with 503 if Redis is unavailable so that blacklist
+    checks never silently pass.
+    """
+    return await get_redis_client_or_fail()
 
 
 async def get_access_token(

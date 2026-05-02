@@ -1,0 +1,255 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "variables": {
+    "test_email": "e2e-{uuid8}@zentrik.test",
+    "test_password": "Str0ng!Pass1",
+    "test_name": "E2E Test User"
+  },
+  "requests": [
+    {
+      "name": "Health",
+      "method": "GET",
+      "path": "/health",
+      "expect_status": 200
+    },
+    {
+      "name": "Ready",
+      "method": "GET",
+      "path": "/ready",
+      "expect_status": 200
+    },
+
+    {
+      "name": "Register",
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "body": {
+        "email": "{test_email}",
+        "password": "{test_password}",
+        "full_name": "{test_name}"
+      },
+      "extract": {
+        "user_id": "data.user.id"
+      },
+      "expect_status": 201
+    },
+
+    {
+      "name": "Login (mobile token endpoint)",
+      "method": "POST",
+      "path": "/api/v1/auth/token",
+      "body": {
+        "email": "{test_email}",
+        "password": "{test_password}",
+        "client_type": "mobile"
+      },
+      "extract": {
+        "access_token": "data.access_token",
+        "refresh_token": "data.refresh_token"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Get Me",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "expect_status": 200
+    },
+    {
+      "name": "Update Profile",
+      "method": "PATCH",
+      "path": "/api/v1/auth/me",
+      "body": {
+        "full_name": "Updated Name"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Create Workspace",
+      "method": "POST",
+      "path": "/api/v1/workspaces",
+      "body": {
+        "name": "Acme Corp",
+        "slug": "acme-{uuid8}"
+      },
+      "extract": {
+        "workspace_id": "data.workspace.id"
+      },
+      "expect_status": 201
+    },
+    {
+      "name": "Get My Workspaces",
+      "method": "GET",
+      "path": "/api/v1/workspaces/me",
+      "expect_status": 200
+    },
+    {
+      "name": "Update Workspace",
+      "method": "PATCH",
+      "path": "/api/v1/workspaces/{workspace_id}",
+      "body": {
+        "name": "Acme Corp Updated"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Create Agent",
+      "method": "POST",
+      "path": "/api/v1/agents",
+      "body": {
+        "workspace_id": "{workspace_id}",
+        "name": "Acme Support Bot",
+        "tone": "friendly and helpful",
+        "business_description": "We sell premium widgets.",
+        "response_style": "professional",
+        "escalation_keywords": ["refund", "manager"],
+        "allowed_topics": ["orders", "shipping", "returns"],
+        "blocked_topics": ["politics", "religion"],
+        "model": "gpt-4o-mini",
+        "temperature": 0.3,
+        "auto_reply_enabled": true
+      },
+      "extract": {
+        "agent_id": "data.agent.id"
+      },
+      "expect_status": 201
+    },
+    {
+      "name": "List Agents",
+      "method": "GET",
+      "path": "/api/v1/agents?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+    {
+      "name": "Get Agent",
+      "method": "GET",
+      "path": "/api/v1/agents/{agent_id}?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+    {
+      "name": "Update Agent — disable auto-reply",
+      "method": "PATCH",
+      "path": "/api/v1/agents/{agent_id}?workspace_id={workspace_id}",
+      "body": {
+        "auto_reply_enabled": false
+      },
+      "expect_status": 200
+    },
+    {
+      "name": "Update Agent — re-enable",
+      "method": "PATCH",
+      "path": "/api/v1/agents/{agent_id}?workspace_id={workspace_id}",
+      "body": {
+        "auto_reply_enabled": true,
+        "status": "active"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Create Knowledge Entry",
+      "method": "POST",
+      "path": "/api/v1/knowledge",
+      "body": {
+        "workspace_id": "{workspace_id}",
+        "title": "Shipping Policy",
+        "content": "We ship worldwide via DHL. Delivery takes 3-5 business days. Free shipping on orders over $50.",
+        "knowledge_type": "faq"
+      },
+      "extract": {
+        "knowledge_id": "data.knowledge.id"
+      },
+      "expect_status": 201
+    },
+    {
+      "name": "List Knowledge",
+      "method": "GET",
+      "path": "/api/v1/knowledge?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+    {
+      "name": "Get Knowledge Entry",
+      "method": "GET",
+      "path": "/api/v1/knowledge/{knowledge_id}?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+    {
+      "name": "Get Relevant Knowledge",
+      "method": "GET",
+      "path": "/api/v1/knowledge/relevant?workspace_id={workspace_id}&q=shipping",
+      "expect_status": 200
+    },
+    {
+      "name": "Update Knowledge",
+      "method": "PATCH",
+      "path": "/api/v1/knowledge/{knowledge_id}?workspace_id={workspace_id}",
+      "body": {
+        "title": "Shipping & Delivery Policy"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Get Inbox Conversations",
+      "method": "GET",
+      "path": "/api/v1/inbox/conversations?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+
+    {
+      "name": "Start Onboarding",
+      "method": "POST",
+      "path": "/api/v1/onboarding/start",
+      "body": {
+        "workspace_id": "{workspace_id}"
+      },
+      "extract": {
+        "onboarding_session_id": "data.session.id"
+      },
+      "expect_status": 201
+    },
+    {
+      "name": "Get Onboarding Status",
+      "method": "GET",
+      "path": "/api/v1/onboarding/status?workspace_id={workspace_id}",
+      "expect_status": 200
+    },
+    {
+      "name": "Get Meta OAuth URL",
+      "method": "GET",
+      "path": "/api/v1/onboarding/meta-oauth-url?state_token=test-state-token-12345&redirect_uri=https://example.com/callback",
+      "expect_status": 200
+    },
+
+    {
+      "name": "Refresh Token",
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "body": {
+        "refresh_token": "{refresh_token}"
+      },
+      "extract": {
+        "access_token": "data.access_token",
+        "refresh_token": "data.refresh_token"
+      },
+      "expect_status": 200
+    },
+
+    {
+      "name": "Logout",
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "expect_status": 200
+    },
+
+    {
+      "name": "Get Me — should fail after logout",
+      "method": "GET",
+      "path": "/api/v1/auth/me",
+      "expect_status": 401
+    }
+  ]
+}
