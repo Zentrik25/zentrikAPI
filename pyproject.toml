@@ -66,7 +66,7 @@ ignore_missing_imports = true
 exclude = ["alembic/", ".venv/", "venv/"]
 
 [build-system]
-requires = ["setuptools>=75.0,<80.0", "wheel>=0.43.0,<1.0.0"]
+requires = ["setuptools>=75.0,<83.0", "wheel>=0.43.0,<1.0.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
