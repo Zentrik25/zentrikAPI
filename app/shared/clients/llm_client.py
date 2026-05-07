@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
+import uuid
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -209,22 +211,69 @@ class DeepSeekLLMClient:
 
 
 # ---------------------------------------------------------------------------
-# Factory — lazily cached per provider type
+# Factory — lazily cached per provider type with TTL-based eviction
 # ---------------------------------------------------------------------------
 
+_CACHE_TTL = 3600  # seconds — clients are re-created after 1 hour
+
 _client_cache: dict[str, LLMProviderClient] = {}
+_cache_timestamps: dict[str, float] = {}
+_cache_hits: int = 0
+_cache_misses: int = 0
+
+
+def _is_cache_valid(key: str) -> bool:
+    if key not in _client_cache:
+        return False
+    inserted = _cache_timestamps.get(key, 0)
+    return (time.time() - inserted) < _CACHE_TTL
 
 
 def get_llm_client(provider: str) -> LLMProviderClient:
     """Return a cached LLM client for the given provider name."""
-    if provider not in _client_cache:
-        match provider:
-            case "openai":
-                _client_cache[provider] = OpenAILLMClient()
-            case "anthropic":
-                _client_cache[provider] = AnthropicLLMClient()
-            case "deepseek":
-                _client_cache[provider] = DeepSeekLLMClient()
-            case _:
-                raise ServiceUnavailableException(f"Unknown LLM provider: '{provider}'. Choose from: {list(PROVIDER_MODELS)}")
-    return _client_cache[provider]
+    global _cache_hits, _cache_misses
+
+    if _is_cache_valid(provider):
+        _cache_hits += 1
+        return _client_cache[provider]
+
+    _cache_misses += 1
+    match provider:
+        case "openai":
+            client: LLMProviderClient = OpenAILLMClient()
+        case "anthropic":
+            client = AnthropicLLMClient()
+        case "deepseek":
+            client = DeepSeekLLMClient()
+        case _:
+            raise ServiceUnavailableException(
+                f"Unknown LLM provider: '{provider}'. "
+                f"Choose from: {list(PROVIDER_MODELS)}"
+            )
+    _client_cache[provider] = client
+    _cache_timestamps[provider] = time.time()
+    return client
+
+
+def invalidate_client_cache() -> None:
+    """Remove all cached LLM clients so the next call re-creates them.
+
+    Call this whenever a workspace's LLM provider settings are updated
+    (e.g., API key rotation).
+    """
+    global _cache_hits, _cache_misses
+    _client_cache.clear()
+    _cache_timestamps.clear()
+    _cache_hits = 0
+    _cache_misses = 0
+
+
+def cache_info() -> dict:
+    """Return cache statistics for monitoring (admin-only debug endpoint)."""
+    return {
+        "size": len(_client_cache),
+        "hits": _cache_hits,
+        "misses": _cache_misses,
+        "ttl_seconds": _CACHE_TTL,
+        "keys": list(_client_cache.keys()),
+    }

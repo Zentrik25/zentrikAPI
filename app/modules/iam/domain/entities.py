@@ -23,6 +23,15 @@ class User:
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
+    def is_locked(self) -> bool:
+        if self.locked_until is None:
+            return False
+        now = datetime.now(UTC)
+        lock = self.locked_until
+        if lock.tzinfo is None:
+            lock = lock.replace(tzinfo=UTC)
+        return now < lock
+
     def deactivate(self) -> None:
         self.is_active = False
 
@@ -85,7 +94,11 @@ class RefreshToken:
     revoked_at: datetime | None = None
 
     def is_expired(self) -> bool:
-        return datetime.now(UTC) > self.expires_at
+        now = datetime.now(UTC)
+        expires = self.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        return now > expires
 
     def is_revoked(self) -> bool:
         return self.revoked_at is not None
@@ -104,7 +117,11 @@ class PasswordReset:
     created_at: datetime | None = None
 
     def is_expired(self) -> bool:
-        return datetime.now(UTC) > self.expires_at
+        now = datetime.now(UTC)
+        expires = self.expires_at
+        if expires.tzinfo is None:
+            expires = expires.replace(tzinfo=UTC)
+        return now > expires
 
     def mark_used(self) -> None:
         self.used_at = datetime.now(UTC)

@@ -35,7 +35,7 @@ class UpdateSystemFlagHandler:
         await self._repo.log_action(
             admin_user_id=cmd.admin_user_id, action="update_system_flag",
             target_type="system_flag", target_id=None, reason=cmd.reason,
-            metadata_={"key": cmd.key, "value": cmd.value},
+            action_metadata={"key": cmd.key, "value": cmd.value},
             ip_address=cmd.ip_address, user_agent=cmd.user_agent,
         )
         return flag

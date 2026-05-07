@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# Pinned: python:3.12-slim as of 2026-05-02
+# Update with: docker pull python:3.12-slim && docker inspect python:3.12-slim --format='{{index .RepoDigests 0}}'
+FROM python:3.12-slim@sha256:46cb7cc2877e60fbd5e21a9ae6115c30ace7a077b9f8772da879e4590c18c2e3
 
 WORKDIR /app
 

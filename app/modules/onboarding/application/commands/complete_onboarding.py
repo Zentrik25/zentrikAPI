@@ -7,6 +7,7 @@ from app.modules.onboarding.domain.entities import OnboardingSession, Onboarding
 from app.modules.onboarding.domain.meta_gateway import (
     MetaGateway,
     MetaIntegrationError,
+    MetaPhoneNumberInfo,
 )
 from app.modules.onboarding.domain.repository import OnboardingSessionRepository
 from app.modules.onboarding.domain.state_machine import validate_transition
@@ -23,7 +24,6 @@ class CompleteOnboardingCommand:
     state_token: str
     code: str
     redirect_uri: str
-    phone_number_id: str
     actor_user_id: uuid.UUID
 
 
@@ -95,14 +95,21 @@ class CompleteOnboardingHandler:
         session.access_token_encrypted = token.access_token
 
         # 2. META_CONNECTED → NUMBER_LINKED
-        link = await self._meta.link_phone_number(
+        # Phone numbers are already linked to the WABA by the user during embedded signup.
+        # We discover them from the WABA rather than requiring the client to supply an ID.
+        numbers: list[MetaPhoneNumberInfo] = await self._meta.get_phone_numbers(
             access_token=token.access_token,
             waba_id=token.waba_id,
-            phone_number_id=cmd.phone_number_id,
         )
+        if not numbers:
+            raise MetaIntegrationError(
+                code="no_phone_numbers",
+                message="No phone numbers found in this WhatsApp Business Account. "
+                        "Complete the embedded signup flow and add a phone number first.",
+            )
         validate_transition(session.state, OnboardingState.NUMBER_LINKED)
         session.state = OnboardingState.NUMBER_LINKED
-        session.phone_number_id = link.phone_number_id
+        session.phone_number_id = numbers[0].phone_number_id
 
         # 3. NUMBER_LINKED → WEBHOOK_SUBSCRIBED
         await self._meta.subscribe_webhook(

@@ -9,6 +9,7 @@ Existing tokens each get a unique family_id. New tokens inherit the
 family_id of the token they replace (or get a fresh one at login).
 """
 
+import uuid
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -25,12 +26,24 @@ def upgrade() -> None:
         "refresh_tokens",
         sa.Column("family_id", sa.Uuid(), nullable=True),
     )
-    op.execute(
-        sa.text(
-            "UPDATE refresh_tokens SET family_id = gen_random_uuid() WHERE family_id IS NULL"
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        op.execute(
+            sa.text(
+                "UPDATE refresh_tokens SET family_id = gen_random_uuid() WHERE family_id IS NULL"
+            )
         )
-    )
-    op.alter_column("refresh_tokens", "family_id", nullable=False)
+    else:
+        rows = bind.execute(
+            sa.text("SELECT id FROM refresh_tokens WHERE family_id IS NULL")
+        ).fetchall()
+        for (row_id,) in rows:
+            bind.execute(
+                sa.text("UPDATE refresh_tokens SET family_id = :fid WHERE id = :id"),
+                {"fid": str(uuid.uuid4()), "id": str(row_id)},
+            )
+    if bind.dialect.name == "postgresql":
+        op.alter_column("refresh_tokens", "family_id", nullable=False)
     op.create_index(
         "ix_refresh_tokens_family_id", "refresh_tokens", ["family_id"]
     )

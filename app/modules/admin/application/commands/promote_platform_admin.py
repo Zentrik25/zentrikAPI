@@ -38,7 +38,7 @@ class PromotePlatformAdminHandler:
         await self._repo.log_action(
             admin_user_id=cmd.admin_user_id, action="promote_platform_admin",
             target_type="user", target_id=cmd.user_id,
-            metadata_={"set_super_admin": cmd.set_super_admin},
+            action_metadata={"set_super_admin": cmd.set_super_admin},
             ip_address=cmd.ip_address, user_agent=cmd.user_agent,
         )
         return updated

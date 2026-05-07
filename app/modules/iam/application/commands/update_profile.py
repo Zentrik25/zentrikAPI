@@ -9,7 +9,7 @@ from app.modules.iam.domain.policies import (
     validate_email_format,
     validate_password_strength,
 )
-from app.modules.iam.domain.repository import UserRepository
+from app.modules.iam.domain.repository import RefreshTokenRepository, UserRepository
 from app.modules.iam.infrastructure.password_hasher import PasswordHasher
 from app.shared.kernel.exceptions import (
     ConflictException,
@@ -32,9 +32,11 @@ class UpdateProfileHandler:
         self,
         user_repo: UserRepository,
         password_hasher: PasswordHasher,
+        refresh_repo: RefreshTokenRepository,
     ) -> None:
         self._user_repo = user_repo
         self._hasher = password_hasher
+        self._refresh_repo = refresh_repo
 
     async def handle(self, cmd: UpdateProfileCommand) -> User:
         user = await self._user_repo.find_by_id(cmd.user_id)
@@ -80,4 +82,9 @@ class UpdateProfileHandler:
             password_hash=password_hash,
         )
 
-        return await self._user_repo.update(user)
+        updated = await self._user_repo.update(user)
+
+        if sensitive_change:
+            await self._refresh_repo.find_by_user_id_and_revoke_all(cmd.user_id)
+
+        return updated

@@ -98,16 +98,20 @@ async def get_available_wabas(*, access_token: str) -> list[dict[str, Any]]:
     return data.get("data", [])
 
 
-async def link_phone_number(
-    *, access_token: str, waba_id: str, phone_number_id: str
-) -> dict[str, Any]:
-    """Register a phone number with a WABA."""
-    return await _request(
-        "POST",
+async def get_phone_numbers(
+    *, access_token: str, waba_id: str
+) -> list[dict[str, Any]]:
+    """List phone numbers registered to a WABA (already set up via embedded signup).
+
+    Returns a list of dicts with keys: id, display_phone_number, verified_name.
+    """
+    data = await _request(
+        "GET",
         f"/{waba_id}/phone_numbers",
         access_token=access_token,
-        json_body={"phone_number_id": phone_number_id},
+        params={"fields": "id,display_phone_number,verified_name"},
     )
+    return data.get("data", [])
 
 
 async def subscribe_webhook(*, access_token: str, waba_id: str) -> dict[str, Any]:
@@ -115,6 +119,15 @@ async def subscribe_webhook(*, access_token: str, waba_id: str) -> dict[str, Any
     return await _request(
         "POST",
         f"/{waba_id}/subscribed_apps",
+        access_token=access_token,
+    )
+
+
+async def revoke_access_token(*, access_token: str) -> dict[str, Any]:
+    """Revoke this app's permissions for a Meta access token."""
+    return await _request(
+        "DELETE",
+        "/me/permissions",
         access_token=access_token,
     )
 

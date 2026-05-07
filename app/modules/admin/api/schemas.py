@@ -165,7 +165,7 @@ class AdminActionResponse(BaseModel):
     target_type: str
     target_id: uuid.UUID | None
     reason: str | None
-    metadata_: dict[str, Any] | None = Field(default=None, validation_alias="metadata_")
+    action_metadata: dict[str, Any] | None = Field(default=None, validation_alias="action_metadata")
     ip_address: str | None
     user_agent: str | None
     created_at: datetime

@@ -84,7 +84,6 @@ async def complete_onboarding(
         state_token=body.state_token,
         code=body.code,
         redirect_uri=body.redirect_uri,
-        phone_number_id=body.phone_number_id,
         actor_user_id=user_id,
     )
     return success_response(

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import time
 from typing import Any
 
-from app.modules.agents.domain.entities import Agent, AgentStatus, ResponseStyle
+from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.policies import (
     DESCRIPTION_MAX_LENGTH,
     MESSAGE_MAX_LENGTH,
@@ -59,6 +59,7 @@ class UpdateAgentCommand:
     business_hours_start: time | None = UNSET
     business_hours_end: time | None = UNSET
     business_hours_timezone: str | None = None
+    provider: LLMProvider | None = None
     model: str | None = None
     temperature: float | None = None
     max_tokens: int | None = None
@@ -84,6 +85,9 @@ class UpdateAgentHandler:
 
         if cmd.status is not None:
             agent.status = cmd.status
+
+        if cmd.provider is not None:
+            agent.provider = cmd.provider
 
         if not isinstance(cmd.tone, _Unset):
             agent.tone = _normalize_optional(cmd.tone, TONE_MAX_LENGTH, "Tone")

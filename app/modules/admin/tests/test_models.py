@@ -18,7 +18,7 @@ class TestAdminActionModel:
             target_type="user",
             target_id=uuid.uuid4(),
             reason="Abuse",
-            metadata_={"note": "test"},
+            action_metadata={"note": "test"},
             ip_address="127.0.0.1",
             user_agent="pytest",
             created_at=datetime.now(timezone.utc),
@@ -26,7 +26,7 @@ class TestAdminActionModel:
         )
         assert action.action == "ban_user"
         assert action.target_type == "user"
-        assert action.metadata_ == {"note": "test"}
+        assert action.action_metadata == {"note": "test"}
 
 
 @pytest.mark.unit

@@ -17,7 +17,6 @@ class CompleteOnboardingRequest(BaseModel):
     state_token: str = Field(..., min_length=10, max_length=128)
     code: str = Field(..., min_length=1, max_length=2048)
     redirect_uri: str = Field(..., min_length=1, max_length=512)
-    phone_number_id: str = Field(..., min_length=1, max_length=64)
 
 
 class OnboardingSessionResponse(BaseModel):

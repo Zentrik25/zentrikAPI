@@ -115,6 +115,14 @@ class SqlUserRepository:
                 email=f"deleted_{user_id}@deleted.local",
             )
         )
+        await self._session.execute(
+            update(RefreshTokenModel)
+            .where(
+                RefreshTokenModel.user_id == user_id,
+                RefreshTokenModel.revoked_at.is_(None),
+            )
+            .values(revoked_at=datetime.now(UTC))
+        )
         await self._session.flush()
 
 
@@ -143,6 +151,7 @@ class SqlRefreshTokenRepository:
             select(RefreshTokenModel).where(
                 RefreshTokenModel.token_hash == token_hash,
                 RefreshTokenModel.revoked_at.is_(None),
+                RefreshTokenModel.expires_at > datetime.now(UTC),
             )
         )
         model = result.scalar_one_or_none()
@@ -218,6 +227,7 @@ class SqlPasswordResetRepository:
             select(PasswordResetModel).where(
                 PasswordResetModel.token_hash == token_hash,
                 PasswordResetModel.used_at.is_(None),
+                PasswordResetModel.expires_at > datetime.now(UTC),
             )
         )
         model = result.scalar_one_or_none()
@@ -227,6 +237,17 @@ class SqlPasswordResetRepository:
         await self._session.execute(
             update(PasswordResetModel)
             .where(PasswordResetModel.id == token.id)
+            .values(used_at=datetime.now(UTC))
+        )
+        await self._session.flush()
+
+    async def invalidate_all_for_user(self, user_id: uuid.UUID) -> None:
+        await self._session.execute(
+            update(PasswordResetModel)
+            .where(
+                PasswordResetModel.user_id == user_id,
+                PasswordResetModel.used_at.is_(None),
+            )
             .values(used_at=datetime.now(UTC))
         )
         await self._session.flush()

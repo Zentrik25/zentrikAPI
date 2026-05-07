@@ -34,6 +34,7 @@ class SqlWorkspaceLookup:
             id=_coerce_uuid(raw_id),
             owner_user_id=_coerce_uuid(raw_owner),
             is_archived=(status == "archived"),
+            is_active=(status == "active"),
         )
 
 

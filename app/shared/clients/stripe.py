@@ -22,16 +22,25 @@ def _get_client() -> Any | None:
     if not settings.stripe_secret_key:
         _logger.warning("Stripe secret key not configured; Stripe calls will be skipped")
         return None
-    return stripe_lib.Stripe(settings.stripe_secret_key)
+    return stripe_lib.Stripe(
+        settings.stripe_secret_key,
+        http_client=stripe_lib.HTTPXClient(timeout=10.0),
+        max_network_retries=2,
+    )
 
 
 def verify_webhook_signature(payload: bytes, signature: str) -> bool:
-    """Verify a Stripe webhook signature. Returns True if valid."""
+    """Verify a Stripe webhook signature. Returns True if valid.
+
+    Fails closed — returns False whenever the secret is absent or the
+    Stripe library is not installed so no unauthenticated event is processed.
+    """
     if not settings.stripe_webhook_secret:
-        _logger.warning("Stripe webhook secret not configured; skipping verification")
-        return True
+        _logger.error("Stripe webhook secret not configured; rejecting event")
+        return False
     if not _HAS_STRIPE:
-        return True
+        _logger.error("Stripe package not installed; rejecting webhook event")
+        return False
     try:
         stripe_lib.Webhook.construct_event(
             payload=payload,

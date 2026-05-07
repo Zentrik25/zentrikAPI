@@ -79,16 +79,31 @@ class InboxAppService:
                 "Only the workspace owner can access this inbox"
             )
 
+    # ── Workspace guard ──────────────────────────────────────────
+
+    async def _check_workspace_active(
+        self, workspace_id: uuid.UUID
+    ) -> None:
+        ws = await self._workspaces.find(workspace_id)
+        if ws is None:
+            raise NotFoundException("Workspace not found")
+        if not ws.is_active:
+            raise ValidationException(
+                "Workspace is not active — messages cannot be recorded"
+            )
+
     # ── Recording ────────────────────────────────────────────────
 
     async def record_inbound(
         self, cmd: RecordInboundCommand
     ) -> RecordedMessage:
+        await self._check_workspace_active(cmd.tenant_id)
         return await self._recorder.record_inbound(cmd)
 
     async def record_outbound(
         self, cmd: RecordOutboundCommand
     ) -> RecordedMessage:
+        await self._check_workspace_active(cmd.tenant_id)
         return await self._recorder.record_outbound(cmd)
 
     # ── Queries ──────────────────────────────────────────────────

@@ -54,8 +54,7 @@ class LoginUserHandler:
         if user.is_banned:
             raise UnauthorizedException("Account is banned")
 
-        now = datetime.now(UTC)
-        if user.locked_until is not None and user.locked_until > now:
+        if user.is_locked():
             raise UnauthorizedException(
                 "Account temporarily locked. Try again later."
             )
@@ -64,7 +63,7 @@ class LoginUserHandler:
             user.failed_login_attempts += 1
             duration = _lockout_duration(user.failed_login_attempts)
             if duration:
-                user.locked_until = now + duration
+                user.locked_until = datetime.now(UTC) + duration
             await self._user_repo.update(user)
             raise UnauthorizedException("Invalid email or password")
 

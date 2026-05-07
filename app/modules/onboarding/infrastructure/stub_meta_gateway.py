@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.modules.onboarding.domain.meta_gateway import (
     MetaIntegrationError,
-    MetaPhoneNumberLink,
+    MetaPhoneNumberInfo,
     MetaTokenExchangeResult,
 )
 
@@ -27,9 +27,9 @@ class StubMetaGateway:
             ),
         )
 
-    async def link_phone_number(
-        self, *, access_token: str, waba_id: str, phone_number_id: str
-    ) -> MetaPhoneNumberLink:
+    async def get_phone_numbers(
+        self, *, access_token: str, waba_id: str
+    ) -> list[MetaPhoneNumberInfo]:
         raise MetaIntegrationError(
             code="meta_not_configured",
             message="Meta gateway is not configured.",

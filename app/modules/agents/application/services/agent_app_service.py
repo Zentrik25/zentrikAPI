@@ -15,7 +15,7 @@ from app.modules.agents.application.commands.update_agent import (
     UpdateAgentHandler,
 )
 from app.modules.agents.application.queries.list_agents import ListAgentsQuery
-from app.modules.agents.domain.entities import Agent, AgentStatus, ResponseStyle
+from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.workspace_lookup import WorkspaceLookup
 from app.modules.agents.infrastructure.repository import SqlAgentRepository
 from app.modules.agents.infrastructure.workspace_lookup import SqlWorkspaceLookup
@@ -64,6 +64,7 @@ class AgentAppService:
         business_hours_start: time | None = None,
         business_hours_end: time | None = None,
         business_hours_timezone: str = "UTC",
+        provider: LLMProvider = LLMProvider.OPENAI,
         model: str = "gpt-4o-mini",
         temperature: float = 0.3,
         max_tokens: int = 1024,
@@ -84,6 +85,7 @@ class AgentAppService:
             business_hours_start=business_hours_start,
             business_hours_end=business_hours_end,
             business_hours_timezone=business_hours_timezone,
+            provider=provider,
             model=model,
             temperature=temperature,
             max_tokens=max_tokens,
@@ -113,6 +115,20 @@ class AgentAppService:
             raise NotFoundException("Agent not found")
         return agent
 
+    async def delete_agent(
+        self,
+        *,
+        workspace_id: uuid.UUID,
+        actor_user_id: uuid.UUID,
+        agent_id: uuid.UUID,
+    ) -> Agent:
+        await self._authorize_owner(workspace_id=workspace_id, actor_user_id=actor_user_id)
+        agent = await self._repo.find_by_id_and_tenant(agent_id, workspace_id)
+        if agent is None:
+            raise NotFoundException("Agent not found")
+        await self._repo.delete(agent_id)
+        return agent
+
     async def update_agent(
         self,
         *,
@@ -132,6 +148,7 @@ class AgentAppService:
         business_hours_start: time | None = UNSET,
         business_hours_end: time | None = UNSET,
         business_hours_timezone: str | None = None,
+        provider: LLMProvider | None = None,
         model: str | None = None,
         temperature: float | None = None,
         max_tokens: int | None = None,
@@ -154,6 +171,7 @@ class AgentAppService:
             business_hours_start=business_hours_start,
             business_hours_end=business_hours_end,
             business_hours_timezone=business_hours_timezone,
+            provider=provider,
             model=model,
             temperature=temperature,
             max_tokens=max_tokens,

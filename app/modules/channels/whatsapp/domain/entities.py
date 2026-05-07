@@ -51,7 +51,7 @@ class WhatsAppConfig:
     id: uuid.UUID
     tenant_id: uuid.UUID
     waba_id: str
-    phone_number_id: str
+    phone_number_id: str | None
     display_phone_number: str | None
     business_id: str | None
     access_token_encrypted: str | None

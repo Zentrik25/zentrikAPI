@@ -36,8 +36,8 @@ class WhatsAppConfigModel(Base, TimestampMixin, TenantMixin):
     )
 
     waba_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    phone_number_id: Mapped[str] = mapped_column(
-        String(64), unique=True, index=True, nullable=False
+    phone_number_id: Mapped[str | None] = mapped_column(
+        String(64), unique=True, index=True, nullable=True
     )
     display_phone_number: Mapped[str | None] = mapped_column(
         String(32), nullable=True

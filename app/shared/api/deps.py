@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import redis.asyncio as aioredis
 
 from app.shared.cache.redis import get_redis_client_or_fail
+from app.shared.cache.token_blacklist import is_blacklisted
 from app.shared.db.session import get_db
 from app.shared.kernel.exceptions import ForbiddenException, UnauthorizedException
 from app.shared.kernel.security import decode_token
@@ -43,11 +44,12 @@ async def get_access_token(
 
 async def get_current_user_id(
     token: str = Depends(get_access_token),
+    redis: aioredis.Redis = Depends(get_redis_blacklist),
 ) -> uuid.UUID:
-    """Decode the JWT and return the authenticated user's UUID."""
-    claims = decode_token(token)
-    if claims.get("type") != "access":
-        raise UnauthorizedException("Invalid token type")
+    """Decode the JWT, check the blacklist, and return the authenticated user's UUID."""
+    claims = decode_token(token, expected_type="access")
+    if await is_blacklisted(redis, token):
+        raise UnauthorizedException("Token has been revoked")
     return uuid.UUID(claims["sub"])
 
 
@@ -74,8 +76,12 @@ async def get_current_user_entity(
 async def require_platform_admin(
     user_id: uuid.UUID = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db_session),
-) -> None:
-    """Raise ForbiddenException unless the caller is a platform admin."""
+) -> bool:
+    """Raise ForbiddenException unless the caller is a platform admin.
+
+    Returns True so that callers must consume the return value, preventing
+    silent removal of the dependency from a route signature.
+    """
     from sqlalchemy import select
 
     from app.modules.iam.infrastructure.models import UserModel
@@ -91,6 +97,7 @@ async def require_platform_admin(
     is_pa, is_sa = row
     if not is_pa and not is_sa:
         raise ForbiddenException("Platform admin privileges required")
+    return True
 
 
 async def require_super_admin(

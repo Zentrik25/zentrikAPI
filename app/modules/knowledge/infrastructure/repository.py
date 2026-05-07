@@ -89,15 +89,16 @@ class SqlKnowledgeRepository:
     async def get_relevant(
         self, tenant_id: uuid.UUID, query: str, *, limit: int = 5
     ) -> list[KnowledgeEntry]:
-        pattern = f"%{query}%"
+        safe = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{safe}%"
         stmt = (
             select(KnowledgeEntryModel)
             .where(
                 KnowledgeEntryModel.tenant_id == tenant_id,
                 KnowledgeEntryModel.status == KnowledgeStatus.ACTIVE.value,
                 or_(
-                    KnowledgeEntryModel.title.ilike(pattern),
-                    KnowledgeEntryModel.content.ilike(pattern),
+                    KnowledgeEntryModel.title.ilike(pattern, escape="\\"),
+                    KnowledgeEntryModel.content.ilike(pattern, escape="\\"),
                 ),
             )
             .order_by(KnowledgeEntryModel.updated_at.desc())

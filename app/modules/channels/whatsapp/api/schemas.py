@@ -34,3 +34,23 @@ class WhatsAppMessageResponse(BaseModel):
     error_message: str | None
     created_at: datetime | None
     updated_at: datetime | None
+
+
+class WhatsAppConfigResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    waba_id: str
+    phone_number_id: str | None
+    display_phone_number: str | None
+    status: str
+    business_id: str | None
+    webhook_status: str
+    created_at: datetime | None
+
+
+class DisconnectWhatsAppConfigRequest(BaseModel):
+    confirm: bool = Field(..., description="Must be true to disconnect WhatsApp")
+
+
+class WhatsAppOAuthUrlResponse(BaseModel):
+    url: str

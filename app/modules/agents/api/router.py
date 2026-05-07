@@ -41,6 +41,7 @@ async def create_agent(
         business_hours_start=body.business_hours_start,
         business_hours_end=body.business_hours_end,
         business_hours_timezone=body.business_hours_timezone,
+        provider=body.provider,
         model=body.model,
         temperature=body.temperature,
         max_tokens=body.max_tokens,
@@ -122,6 +123,7 @@ async def update_agent(
             fields["business_hours_end"] if "business_hours_end" in fields else UNSET
         ),
         business_hours_timezone=fields.get("business_hours_timezone"),
+        provider=fields.get("provider"),
         model=fields.get("model"),
         temperature=fields.get("temperature"),
         max_tokens=fields.get("max_tokens"),
@@ -129,5 +131,24 @@ async def update_agent(
     )
     return success_response(
         message="Agent updated",
+        data={"agent": AgentResponse.model_validate(agent).model_dump(mode="json")},
+    )
+
+
+@router.delete("/{agent_id}", status_code=status.HTTP_200_OK)
+async def delete_agent(
+    agent_id: uuid.UUID,
+    workspace_id: uuid.UUID = Query(...),
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+):
+    svc = AgentAppService(db)
+    agent = await svc.delete_agent(
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        agent_id=agent_id,
+    )
+    return success_response(
+        message="Agent deleted",
         data={"agent": AgentResponse.model_validate(agent).model_dump(mode="json")},
     )

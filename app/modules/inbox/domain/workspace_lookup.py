@@ -10,6 +10,7 @@ class WorkspaceSummary:
     id: uuid.UUID
     owner_user_id: uuid.UUID
     is_archived: bool
+    is_active: bool
 
 
 class WorkspaceLookup(Protocol):

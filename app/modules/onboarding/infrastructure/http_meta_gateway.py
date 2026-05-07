@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from app.modules.onboarding.domain.meta_gateway import (
     MetaIntegrationError,
-    MetaPhoneNumberLink,
+    MetaPhoneNumberInfo,
     MetaTokenExchangeResult,
 )
 from app.shared.clients import meta as meta_client
@@ -48,25 +48,26 @@ class HttpMetaGateway:
             expires_in_seconds=expires_in,
         )
 
-    async def link_phone_number(
-        self, *, access_token: str, waba_id: str, phone_number_id: str
-    ) -> MetaPhoneNumberLink:
+    async def get_phone_numbers(
+        self, *, access_token: str, waba_id: str
+    ) -> list[MetaPhoneNumberInfo]:
         try:
-            result = await meta_client.link_phone_number(
-                access_token=access_token,
-                waba_id=waba_id,
-                phone_number_id=phone_number_id,
+            numbers = await meta_client.get_phone_numbers(
+                access_token=access_token, waba_id=waba_id
             )
         except meta_client.MetaAPIError as exc:
             raise MetaIntegrationError(
                 code=exc.error_code, message=exc.message
             ) from exc
 
-        display_number = result.get("display_phone_number")
-        return MetaPhoneNumberLink(
-            phone_number_id=result.get("id", phone_number_id),
-            display_phone_number=display_number,
-        )
+        return [
+            MetaPhoneNumberInfo(
+                phone_number_id=n["id"],
+                display_phone_number=n.get("display_phone_number"),
+            )
+            for n in numbers
+            if n.get("id")
+        ]
 
     async def subscribe_webhook(
         self, *, access_token: str, waba_id: str

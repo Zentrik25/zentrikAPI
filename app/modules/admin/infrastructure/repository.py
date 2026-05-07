@@ -11,6 +11,24 @@ from app.modules.admin.infrastructure.models import AdminActionModel, SystemFlag
 from app.modules.iam.infrastructure.models import RefreshTokenModel, UserModel
 from app.modules.tenants.infrastructure.models import WorkspaceModel
 
+_ALLOWED_TABLES = {
+    "whatsapp_messages",
+    "ai_reply_logs",
+    "whatsapp_configs",
+    "agents",
+}
+
+_ALLOWED_COLUMNS = {
+    "tenant_id",
+    "created_at",
+}
+
+
+def _safe_identifier(value: str, allowed: set[str], label: str = "identifier") -> str:
+    if value not in allowed:
+        raise ValueError(f"Invalid {label}: {value}")
+    return value
+
 
 # ── Projections ────────────────────────────────────────────────────
 
@@ -102,8 +120,9 @@ class AdminRepository:
         cnt = select(func.count(UserModel.id))
 
         if search:
-            like = f"%{search}%"
-            filt = UserModel.email.ilike(like) | UserModel.full_name.ilike(like)
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            filt = UserModel.email.ilike(like, escape="\\") | UserModel.full_name.ilike(like, escape="\\")
             q = q.where(filt)
             cnt = cnt.where(filt)
         if is_banned is not None:
@@ -173,8 +192,9 @@ class AdminRepository:
         cnt = select(func.count(WorkspaceModel.id))
 
         if search:
-            like = f"%{search}%"
-            filt = WorkspaceModel.name.ilike(like) | WorkspaceModel.slug.ilike(like)
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            filt = WorkspaceModel.name.ilike(like, escape="\\") | WorkspaceModel.slug.ilike(like, escape="\\")
             q = q.where(filt)
             cnt = cnt.where(filt)
         if status:
@@ -236,13 +256,13 @@ class AdminRepository:
         target_type: str,
         target_id: uuid.UUID | None = None,
         reason: str | None = None,
-        metadata_: dict | None = None,
+        action_metadata: dict | None = None,
         ip_address: str | None = None,
         user_agent: str | None = None,
     ) -> None:
         self._session.add(AdminActionModel(
             admin_user_id=admin_user_id, action=action, target_type=target_type,
-            target_id=target_id, reason=reason, metadata_=metadata_,
+            target_id=target_id, reason=reason, action_metadata=action_metadata,
             ip_address=ip_address, user_agent=user_agent,
         ))
         await self._session.flush()
@@ -338,6 +358,8 @@ class AdminRepository:
         return by_messages, by_ai
 
     async def _usage_ranking(self, table: str, tenant_col: str) -> list[UsageEntry]:
+        table = _safe_identifier(table, _ALLOWED_TABLES, "table")
+        tenant_col = _safe_identifier(tenant_col, _ALLOWED_COLUMNS, "column")
         try:
             result = await self._session.execute(
                 text(
@@ -356,6 +378,8 @@ class AdminRepository:
     # ── Helpers ──────────────────────────────────────────────────
 
     async def _count_where(self, table: str, col: str, value: object) -> int:
+        table = _safe_identifier(table, _ALLOWED_TABLES, "table")
+        col = _safe_identifier(col, _ALLOWED_COLUMNS, "column")
         try:
             result = await self._session.execute(
                 text(f"SELECT COUNT(*) FROM {table} WHERE {col} = :val"), {"val": value}
@@ -365,6 +389,7 @@ class AdminRepository:
             return 0
 
     async def _count_since(self, table: str, since: datetime) -> int:
+        table = _safe_identifier(table, _ALLOWED_TABLES, "table")
         try:
             result = await self._session.execute(
                 text(f"SELECT COUNT(*) FROM {table} WHERE created_at >= :since"), {"since": since}
@@ -374,6 +399,7 @@ class AdminRepository:
             return 0
 
     async def _table_exists(self, table: str) -> bool:
+        table = _safe_identifier(table, _ALLOWED_TABLES, "table")
         try:
             await self._session.execute(text(f"SELECT 1 FROM {table} LIMIT 0"))
             return True

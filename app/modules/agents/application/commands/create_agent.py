@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import time
 
-from app.modules.agents.domain.entities import Agent, AgentStatus, ResponseStyle
+from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.domain.policies import (
     DESCRIPTION_MAX_LENGTH,
     MESSAGE_MAX_LENGTH,
@@ -36,6 +36,7 @@ class CreateAgentCommand:
     business_hours_start: time | None = None
     business_hours_end: time | None = None
     business_hours_timezone: str = "UTC"
+    provider: LLMProvider = LLMProvider.OPENAI
     model: str = "gpt-4o-mini"
     temperature: float = 0.3
     max_tokens: int = 1024
@@ -120,6 +121,7 @@ class CreateAgentHandler:
             business_hours_start=cmd.business_hours_start,
             business_hours_end=cmd.business_hours_end,
             business_hours_timezone=timezone_value,
+            provider=cmd.provider,
             model=model_value,
             temperature=cmd.temperature,
             max_tokens=cmd.max_tokens,

@@ -10,6 +10,8 @@ from app.shared.kernel.exceptions import UnauthorizedException
 from app.shared.kernel.logging import get_logger
 from app.shared.kernel.security import (
     create_access_token,
+    create_email_verify_token,
+    create_password_reset_token,
     create_refresh_token,
     decode_token,
     hash_token,
@@ -25,13 +27,7 @@ class TokenService:
     # -- Verification / password-reset tokens (stateless JWT) ----------
 
     def create_verification_token(self, user_id: uuid.UUID) -> str:
-        return create_access_token(
-            subject=str(user_id),
-            extra_claims={"type": "email_verify"},
-            expires_delta=timedelta(
-                minutes=settings.email_verification_token_expire_minutes
-            ),
-        )
+        return create_email_verify_token(subject=str(user_id))
 
     @staticmethod
     def decode_verification_token(token: str) -> uuid.UUID:
@@ -41,13 +37,11 @@ class TokenService:
         return uuid.UUID(claims["sub"])
 
     def create_password_reset_token(self, user_id: uuid.UUID) -> str:
-        return create_access_token(
-            subject=str(user_id),
-            extra_claims={"type": "password_reset"},
-            expires_delta=timedelta(
-                minutes=settings.password_reset_token_expire_minutes
-            ),
-        )
+        return create_password_reset_token(subject=str(user_id))
+
+    @staticmethod
+    def hash_token(token: str) -> str:
+        return hash_token(token)
 
     @staticmethod
     def decode_password_reset_token(token: str) -> uuid.UUID:
@@ -107,11 +101,15 @@ class TokenService:
         """Revoke all refresh tokens for a user (force re-login everywhere)."""
         await self._refresh_repo.find_by_user_id_and_revoke_all(user_id)
 
-    async def revoke_refresh_token(self, raw_refresh: str) -> None:
+    async def revoke_refresh_token(
+        self, raw_refresh: str, caller_user_id: uuid.UUID | None = None
+    ) -> None:
         """Revoke a specific refresh token without issuing a new pair."""
         claims = decode_token(raw_refresh)
         if claims.get("type") != "refresh":
             raise UnauthorizedException("Token type mismatch")
+        if caller_user_id is not None and uuid.UUID(claims["sub"]) != caller_user_id:
+            raise UnauthorizedException("Refresh token does not belong to caller")
         hashed = hash_token(raw_refresh)
         stored = await self._refresh_repo.find_by_token_hash(hashed)
         if stored is not None:

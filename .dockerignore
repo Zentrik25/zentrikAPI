@@ -31,7 +31,8 @@ htmlcov/
 .env.*
 !.env.example
 
-# Git
+# Git — critical: prevent history from leaking into images
+.git
 .git/
 .gitignore
 
@@ -50,9 +51,16 @@ Thumbs.db
 *.db
 *.sqlite3
 
+# Documentation
+*.md
+docs/
+
 # Claude
 .claude/
 CLAUDE.md
+
+# Tests
+tests/
 
 # CI
 .github/

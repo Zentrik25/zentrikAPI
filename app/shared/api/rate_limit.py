@@ -13,6 +13,7 @@ from fastapi import Depends, Request
 
 from app.shared.api.errors import too_many_requests
 from app.shared.cache.redis import get_redis_optional
+from app.shared.kernel.config import settings
 from app.shared.kernel.logging import get_logger
 
 logger = get_logger(__name__)
@@ -48,6 +49,11 @@ class RedisRateLimiter(RateLimiter):
         return count <= max_requests
 
 
+# TODO: This rate limiter is not distributed. In a multi-instance deployment,
+# each instance maintains its own counter. Replace with Redis-backed rate
+# limiting (e.g., slowapi with Redis backend) before scaling beyond a single
+# instance.
+
 class InMemoryRateLimiter(RateLimiter):
     """Sliding-window rate limiter using an in-process dict with async locking.
 
@@ -55,9 +61,13 @@ class InMemoryRateLimiter(RateLimiter):
     are enforced globally even when Redis is unavailable.
     """
 
+    _CLEANUP_INTERVAL = 300  # seconds
+    _STALE_TTL = 3600  # remove entries with no recent timestamps after 1 hour
+
     def __init__(self) -> None:
         self._lock = asyncio.Lock()
         self._buckets: dict[str, list[float]] = defaultdict(list)
+        self._last_cleanup: float = 0.0
 
     async def is_allowed(
         self, key: str, max_requests: int, window_seconds: int
@@ -66,6 +76,8 @@ class InMemoryRateLimiter(RateLimiter):
         window_start = now - window_seconds
 
         async with self._lock:
+            self._cleanup_stale_entries(now)
+
             bucket = self._buckets[key]
             self._buckets[key] = [t for t in bucket if t > window_start]
             count = len(self._buckets[key])
@@ -75,6 +87,18 @@ class InMemoryRateLimiter(RateLimiter):
 
             self._buckets[key].append(now)
             return True
+
+    def _cleanup_stale_entries(self, now: float) -> None:
+        if now - self._last_cleanup < self._CLEANUP_INTERVAL:
+            return
+        cutoff = now - self._STALE_TTL
+        stale_keys = [
+            k for k, v in self._buckets.items()
+            if not v or max(v) < cutoff
+        ]
+        for k in stale_keys:
+            del self._buckets[k]
+        self._last_cleanup = now
 
 
 _in_memory_limiter: InMemoryRateLimiter | None = None
@@ -112,11 +136,19 @@ async def get_rate_limiter() -> AsyncGenerator[RateLimiter, None]:
 
 
 def get_client_ip(request: Request) -> str:
-    """Return the real client IP from X-Forwarded-For, falling back to request.client.host."""
-    forwarded_for = request.headers.get("X-Forwarded-For")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Return the real client IP.
+
+    Only trusts X-Forwarded-For when the immediate connection comes from a
+    known trusted proxy (configured via TRUSTED_PROXY_IPS). Otherwise the
+    direct connection IP is used so callers cannot spoof their address by
+    injecting an arbitrary X-Forwarded-For header.
+    """
+    direct_ip = request.client.host if request.client else "unknown"
+    if direct_ip in settings.trusted_proxy_ips:
+        forwarded_for = request.headers.get("X-Forwarded-For")
+        if forwarded_for:
+            return forwarded_for.split(",")[0].strip()
+    return direct_ip
 
 
 def rate_limit(

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 
 from sqlalchemy import (
@@ -43,7 +44,7 @@ class CustomerProfileModel(Base, TimestampMixin, TenantMixin):
 class ConversationSummaryModel(Base, TimestampMixin, TenantMixin):
     __tablename__ = "conversation_summaries"
 
-    customer_id: Mapped[str] = mapped_column(
+    customer_id: Mapped[uuid.UUID] = mapped_column(
         Uuid,
         ForeignKey("customer_profiles.id", ondelete="CASCADE"),
         index=True,

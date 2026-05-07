@@ -5,6 +5,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.shared.api.middleware.request_id import RequestIDMiddleware
 from app.shared.api.middleware.request_logging import RequestLoggingMiddleware
+from app.shared.api.middleware.security_headers import SecurityHeadersMiddleware
 from app.shared.kernel.config import settings
 
 
@@ -30,3 +31,6 @@ def register_middleware(app: FastAPI) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    # 4. Security headers — X-Frame-Options, CSP, HSTS, etc.
+    app.add_middleware(SecurityHeadersMiddleware)

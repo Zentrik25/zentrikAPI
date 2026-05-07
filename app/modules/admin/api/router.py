@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,11 +47,11 @@ def _client_info(request: Request) -> tuple[str | None, str | None]:
 async def list_users(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    search: str | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=200),
     is_banned: bool | None = Query(default=None),
     is_platform_admin: bool | None = Query(default=None),
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -68,7 +69,7 @@ async def list_users(
 async def get_user_detail(
     target_user_id: uuid.UUID,
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -107,12 +108,12 @@ async def unban_user(
     request: Request,
     body: UnbanUserRequest | None = None,
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    is_super: bool = Depends(require_super_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     ip, ua = _client_info(request)
     reason = body.reason if body else None
-    svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False, ip_address=ip, user_agent=ua)
+    svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=is_super, ip_address=ip, user_agent=ua)
     user = await svc.unban_user(user_id=target_user_id, reason=reason)
     return success_response(message="User unbanned", data={"user": UserResponse.model_validate(user)})
 
@@ -155,10 +156,10 @@ async def demote_platform_admin(
 async def list_workspaces(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    search: str | None = Query(default=None),
-    status_filter: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None, max_length=200),
+    status_filter: Literal["active", "suspended"] | None = Query(default=None, alias="status"),
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -176,7 +177,7 @@ async def list_workspaces(
 async def get_workspace_detail(
     workspace_id: uuid.UUID,
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -234,7 +235,7 @@ async def activate_workspace(
 @router.get("/system-flags")
 async def get_system_flags(
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -266,7 +267,7 @@ async def update_system_flag(
 @router.get("/metrics")
 async def get_system_metrics(
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -280,7 +281,7 @@ async def get_system_metrics(
 @router.get("/usage")
 async def get_usage_overview(
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)
@@ -301,11 +302,11 @@ async def get_usage_overview(
 async def get_audit_log(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    action: str | None = Query(default=None),
-    target_type: str | None = Query(default=None),
+    action: Literal["ban_user", "unban_user", "suspend_workspace", "activate_workspace", "promote_platform_admin", "demote_platform_admin", "update_system_flag"] | None = Query(default=None),
+    target_type: Literal["user", "workspace", "system_flag"] | None = Query(default=None),
     admin_user_id: uuid.UUID | None = Query(default=None),
     user_id: uuid.UUID = Depends(get_current_user_id),
-    _admin: None = Depends(require_platform_admin),
+    _admin: bool = Depends(require_platform_admin),
     db: AsyncSession = Depends(get_db_session),
 ):
     svc = AdminAppService(db, admin_user_id=user_id, is_super_admin=False)

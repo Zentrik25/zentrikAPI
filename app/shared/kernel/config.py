@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
 from pydantic import Field
@@ -23,7 +24,8 @@ class Settings(BaseSettings):
     # -- App --
     app_name: str = Field(default="Zentrik API", alias="APP_NAME")
     app_env: str = Field(default="development", alias="APP_ENV")
-    debug: bool = Field(default=True, alias="DEBUG")
+    debug: bool = Field(default=False, alias="DEBUG")
+    app_base_url: str = Field(default="http://localhost:3000", alias="APP_BASE_URL")
     api_v1_prefix: str = Field(default="/api/v1", alias="API_V1_PREFIX")
     host: str = Field(default="0.0.0.0", alias="HOST")
     port: int = Field(default=8000, alias="PORT")
@@ -44,14 +46,44 @@ class Settings(BaseSettings):
     redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
 
     # -- JWT --
-    jwt_secret_key: str = Field(alias="JWT_SECRET_KEY")
+    jwt_master_key: str = Field(
+        default="",
+        alias="JWT_MASTER_KEY",
+    )
     jwt_algorithm: str = Field(default="HS256", alias="JWT_ALGORITHM")
+
+    @property
+    def jwt_secret_key(self) -> str:
+        """Backward-compatible alias for jwt_master_key during migration."""
+        return self.jwt_master_key
+
+    @property
+    def jwt_effective_key(self) -> str:
+        """Return the effective JWT signing key, preferring MASTER_KEY."""
+        if self.jwt_master_key:
+            return self.jwt_master_key
+        return os.environ.get("JWT_SECRET_KEY", "")
+
+    def model_post_init(self, _context: object) -> None:
+        if not self.jwt_effective_key:
+            raise ValueError(
+                "JWT_MASTER_KEY or JWT_SECRET_KEY must be set"
+            )
     access_token_expire_minutes: int = Field(
-        default=30, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
+        default=15, alias="ACCESS_TOKEN_EXPIRE_MINUTES"
     )
     refresh_token_expire_days: int = Field(
         default=7, alias="REFRESH_TOKEN_EXPIRE_DAYS"
     )
+    password_reset_token_expire_minutes: int = Field(
+        default=60, alias="PASSWORD_RESET_TOKEN_EXPIRE_MINUTES"
+    )
+    email_verification_token_expire_minutes: int = Field(
+        default=1440, alias="EMAIL_VERIFICATION_TOKEN_EXPIRE_MINUTES"
+    )
+
+    # -- Email --
+    sendgrid_api_key: str | None = Field(default=None, alias="SENDGRID_API_KEY")
 
     # -- CORS --
     allowed_origins: list[str] = Field(

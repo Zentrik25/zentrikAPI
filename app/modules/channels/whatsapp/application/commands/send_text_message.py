@@ -81,6 +81,10 @@ class SendTextMessageHandler:
             raise ValidationException(
                 "WhatsApp access token missing for workspace"
             )
+        if not config.phone_number_id:
+            raise ValidationException(
+                "WhatsApp phone number missing for workspace"
+            )
 
         # Persist QUEUED row first so we always have a record, even if the
         # outbound HTTP call crashes mid-flight.

@@ -29,6 +29,39 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(..., min_length=1)
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(..., examples=["user@example.com"])
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=1, max_length=4096)
+    new_password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+        examples=["Str0ng!Pass"],
+    )
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(..., min_length=1, max_length=4096)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=1)
+
+
+class UpdateProfileRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    email: EmailStr | None = Field(default=None)
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
+    new_password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class DeleteAccountRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+
+
 # ── Response ─────────────────────────────────────────────────────────────────
 
 

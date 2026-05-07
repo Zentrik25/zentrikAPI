@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tenants.api.schemas import (
     CreateWorkspaceRequest,
+    DeleteWorkspaceRequest,
     UpdateWorkspaceRequest,
     WorkspaceResponse,
 )
@@ -54,6 +55,23 @@ async def list_my_workspaces(
     )
 
 
+@router.get("/{workspace_id}")
+async def get_workspace(
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+):
+    svc = WorkspaceAppService(db)
+    workspace = await svc.get_workspace(
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+    )
+    return success_response(
+        message="Workspace retrieved",
+        data={"workspace": WorkspaceResponse.model_validate(workspace)},
+    )
+
+
 @router.patch("/{workspace_id}")
 async def update_workspace(
     workspace_id: uuid.UUID,
@@ -71,5 +89,24 @@ async def update_workspace(
     )
     return success_response(
         message="Workspace updated",
+        data={"workspace": WorkspaceResponse.model_validate(workspace)},
+    )
+
+
+@router.delete("/{workspace_id}", status_code=status.HTTP_200_OK)
+async def delete_workspace(
+    workspace_id: uuid.UUID,
+    body: DeleteWorkspaceRequest,
+    user_id: uuid.UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
+):
+    svc = WorkspaceAppService(db)
+    workspace = await svc.delete_workspace(
+        workspace_id=workspace_id,
+        actor_user_id=user_id,
+        confirm_name=body.confirm_name,
+    )
+    return success_response(
+        message="Workspace deleted",
         data={"workspace": WorkspaceResponse.model_validate(workspace)},
     )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -10,6 +11,26 @@ from app.modules.agents.application.services.memory_builder import (
 from app.modules.agents.domain.entities import Agent, AgentStatus
 from app.modules.agents.infrastructure.prompt_loader import PromptLoader, get_prompt_loader
 from app.modules.knowledge.domain.entities import KnowledgeEntry
+
+# Best-effort prompt injection mitigation. This cannot fully prevent
+# injection, but strips obvious attack patterns from user-controlled
+# values before they reach the LLM.
+_INJECTION_PATTERNS = [
+    re.compile(r"(?i)ignore\s+(previous|above|all)\s+instructions?"),
+    re.compile(r"(?i)system\s*:"),
+    re.compile(r"(?i)assistant\s*:"),
+    re.compile(r"(?i)human\s*:"),
+    re.compile(r"<\|.*?\|>"),
+]
+
+
+def sanitize_prompt_input(value: str, max_length: int = 500) -> str:
+    """Strip prompt injection patterns from user-controlled values."""
+    if len(value) > max_length:
+        value = value[:max_length]
+    for pattern in _INJECTION_PATTERNS:
+        value = pattern.sub("[removed]", value)
+    return value
 
 # Token budget allocations (fractions of max_tokens).
 _BUDGET_SYSTEM = 0.25
@@ -98,8 +119,11 @@ class PromptBuilder:
         rules_tpl = self._loader.load("rules")
 
         # ── Build sections ──────────────────────────────────────────
-        business_name = agent.name
-        business_description = agent.business_description or f"{agent.name} is an AI assistant."
+        business_name = sanitize_prompt_input(agent.name, max_length=200)
+        business_description = sanitize_prompt_input(
+            agent.business_description or f"{agent.name} is an AI assistant.",
+            max_length=500,
+        )
 
         allowed = ", ".join(agent.allowed_topics) if agent.allowed_topics else "general customer support"
         blocked = ", ".join(agent.blocked_topics) if agent.blocked_topics else "nothing specific"
@@ -109,16 +133,16 @@ class PromptBuilder:
         escalation = ", ".join(agent.escalation_keywords) if agent.escalation_keywords else "none configured"
 
         system_body = system_tpl.render(
-            agent_name=agent.name,
+            agent_name=sanitize_prompt_input(agent.name, max_length=200),
             business_name=business_name,
             business_description=business_description,
-            tone=agent.tone or "friendly and helpful",
+            tone=sanitize_prompt_input(agent.tone or "friendly and helpful", max_length=200),
             response_style=agent.response_style.value,
-            allowed_topics=allowed,
-            blocked_topics=blocked,
+            allowed_topics=sanitize_prompt_input(allowed, max_length=500),
+            blocked_topics=sanitize_prompt_input(blocked, max_length=200),
             working_hours=working_hours,
-            escalation_keywords=escalation,
-            fallback_message=agent.fallback_message,
+            escalation_keywords=sanitize_prompt_input(escalation, max_length=500),
+            fallback_message=sanitize_prompt_input(agent.fallback_message, max_length=500),
             current_time=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         )
 

@@ -58,7 +58,8 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:16
+    # Pinned: postgres:16 as of 2026-05-02. Update with: docker pull postgres:16 && docker inspect ...
+    image: postgres:16@sha256:2586e2a95d1c9b31cb2967feb562948f7d364854453d703039b6efa45fe48417
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -73,7 +74,8 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    # Pinned: redis:7-alpine as of 2026-05-02. Update with: docker pull redis:7-alpine && docker inspect ...
+    image: redis:7-alpine@sha256:7aec734b2bb298a1d769fd8729f13b8514a41bf90fcdd1f38ec52267fbaa8ee6
     volumes:
       - redis_data:/data
     healthcheck:

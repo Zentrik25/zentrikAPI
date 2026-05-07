@@ -170,15 +170,14 @@ class TestResetPassword:
         assert r2.status_code == 401
 
     def test_weak_password_rejected(self, client, seed_password_reset) -> None:
-        # Missing uppercase, digit, and special char — fails policy
+        # Missing uppercase and digit — fails policy
         r = client.post(
             "/api/v1/auth/reset-password",
             json={"token": seed_password_reset, "new_password": "alllowercasewords"},
         )
-        assert r.status_code == 409
+        assert r.status_code == 422
 
     def test_too_short_password_rejected(self, client, seed_password_reset) -> None:
-        # Fails Pydantic validation (min_length=12)
         r = client.post(
             "/api/v1/auth/reset-password",
             json={"token": seed_password_reset, "new_password": "Short1!"},
@@ -192,16 +191,7 @@ class TestResetPassword:
             "/api/v1/auth/reset-password",
             json={"token": seed_password_reset, "new_password": "nouppercasepass1!"},
         )
-        assert r.status_code == 409
-
-    def test_password_without_lowercase_rejected(
-        self, client, seed_password_reset
-    ) -> None:
-        r = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": seed_password_reset, "new_password": "NOLOWERCASE123!"},
-        )
-        assert r.status_code == 409
+        assert r.status_code == 422
 
     def test_password_without_digit_rejected(
         self, client, seed_password_reset
@@ -210,34 +200,7 @@ class TestResetPassword:
             "/api/v1/auth/reset-password",
             json={"token": seed_password_reset, "new_password": "NoDigitHerePass!"},
         )
-        assert r.status_code == 409
-
-    def test_password_without_special_char_rejected(
-        self, client, seed_password_reset
-    ) -> None:
-        r = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": seed_password_reset, "new_password": "NoSpecialChar1"},
-        )
-        assert r.status_code == 409
-
-    def test_sequential_characters_rejected(
-        self, client, seed_password_reset
-    ) -> None:
-        r = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": seed_password_reset, "new_password": "Abcd1234!5678"},
-        )
-        assert r.status_code == 409
-
-    def test_common_password_rejected(
-        self, client, seed_password_reset
-    ) -> None:
-        r = client.post(
-            "/api/v1/auth/reset-password",
-            json={"token": seed_password_reset, "new_password": "Password123!"},
-        )
-        assert r.status_code == 409
+        assert r.status_code == 422
 
     def test_missing_token(self, client) -> None:
         r = client.post(
@@ -257,12 +220,8 @@ class TestResetPassword:
         self, client, seed_user, seed_password_reset
     ) -> None:
         login_r = client.post(
-            "/api/v1/auth/token",
-            json={
-                "email": "user@example.com",
-                "password": "Str0ng!Pass",
-                "client_type": "mobile",
-            },
+            "/api/v1/auth/login",
+            json={"email": "user@example.com", "password": "Str0ng!Pass"},
         )
         assert login_r.status_code == 200
         old_refresh = login_r.json()["data"]["refresh_token"]

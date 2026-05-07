@@ -22,7 +22,7 @@ class MetaTokenExchangeResult:
 
 
 @dataclass(frozen=True)
-class MetaPhoneNumberLink:
+class MetaPhoneNumberInfo:
     phone_number_id: str
     display_phone_number: str | None
 
@@ -40,9 +40,9 @@ class MetaGateway(Protocol):
         self, *, code: str, redirect_uri: str
     ) -> MetaTokenExchangeResult: ...
 
-    async def link_phone_number(
-        self, *, access_token: str, waba_id: str, phone_number_id: str
-    ) -> MetaPhoneNumberLink: ...
+    async def get_phone_numbers(
+        self, *, access_token: str, waba_id: str
+    ) -> list[MetaPhoneNumberInfo]: ...
 
     async def subscribe_webhook(
         self, *, access_token: str, waba_id: str

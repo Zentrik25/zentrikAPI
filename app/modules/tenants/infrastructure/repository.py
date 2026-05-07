@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import delete as sql_delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.tenants.domain.entities import Workspace, WorkspaceStatus
@@ -30,6 +30,18 @@ class SqlWorkspaceRepository:
     async def find_by_id(self, workspace_id: uuid.UUID) -> Workspace | None:
         result = await self._session.execute(
             select(WorkspaceModel).where(WorkspaceModel.id == workspace_id)
+        )
+        model = result.scalar_one_or_none()
+        return _to_entity(model) if model else None
+
+    async def find_by_id_and_owner(
+        self, workspace_id: uuid.UUID, owner_user_id: uuid.UUID
+    ) -> Workspace | None:
+        result = await self._session.execute(
+            select(WorkspaceModel).where(
+                WorkspaceModel.id == workspace_id,
+                WorkspaceModel.owner_user_id == owner_user_id,
+            )
         )
         model = result.scalar_one_or_none()
         return _to_entity(model) if model else None
@@ -63,6 +75,12 @@ class SqlWorkspaceRepository:
         await self._session.flush()
         await self._session.refresh(model)
         return _to_entity(model)
+
+    async def delete(self, workspace_id: uuid.UUID) -> None:
+        await self._session.execute(
+            sql_delete(WorkspaceModel).where(WorkspaceModel.id == workspace_id)
+        )
+        await self._session.flush()
 
     async def update(self, workspace: Workspace) -> Workspace:
         await self._session.execute(

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select, update
+from sqlalchemy import delete as sql_delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.agents.domain.entities import Agent, AgentStatus, ResponseStyle
+from app.modules.agents.domain.entities import Agent, AgentStatus, LLMProvider, ResponseStyle
 from app.modules.agents.infrastructure.models import AgentModel
 
 
@@ -27,6 +27,7 @@ def _to_entity(model: AgentModel) -> Agent:
         business_hours_start=model.business_hours_start,
         business_hours_end=model.business_hours_end,
         business_hours_timezone=model.business_hours_timezone,
+        provider=LLMProvider(model.provider),
         model=model.model,
         temperature=model.temperature,
         max_tokens=model.max_tokens,
@@ -90,6 +91,7 @@ class SqlAgentRepository:
             business_hours_start=agent.business_hours_start,
             business_hours_end=agent.business_hours_end,
             business_hours_timezone=agent.business_hours_timezone,
+            provider=agent.provider.value,
             model=agent.model,
             temperature=agent.temperature,
             max_tokens=agent.max_tokens,
@@ -119,6 +121,7 @@ class SqlAgentRepository:
                 business_hours_start=agent.business_hours_start,
                 business_hours_end=agent.business_hours_end,
                 business_hours_timezone=agent.business_hours_timezone,
+                provider=agent.provider.value,
                 model=agent.model,
                 temperature=agent.temperature,
                 max_tokens=agent.max_tokens,
@@ -131,3 +134,9 @@ class SqlAgentRepository:
         )
         model = result.scalar_one()
         return _to_entity(model)
+
+    async def delete(self, agent_id: uuid.UUID) -> None:
+        await self._session.execute(
+            sql_delete(AgentModel).where(AgentModel.id == agent_id)
+        )
+        await self._session.flush()

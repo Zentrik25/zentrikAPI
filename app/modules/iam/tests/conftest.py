@@ -24,7 +24,12 @@ from app.modules.iam.infrastructure.models import (
 )
 from app.shared.api.rate_limit import reset_in_memory_limiter
 from app.shared.db.base import Base
-from app.shared.kernel.security import create_access_token, hash_password, hash_token
+from app.shared.kernel.security import (
+    create_access_token,
+    create_password_reset_token,
+    hash_password,
+    hash_token,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -185,11 +190,7 @@ async def seed_password_reset(seed_user: uuid.UUID, session_factory) -> str:
     """Create a valid password reset token for seed_user. Returns the raw JWT."""
     from datetime import timedelta
 
-    raw_token = create_access_token(
-        subject=str(seed_user),
-        extra_claims={"type": "password_reset"},
-        expires_delta=timedelta(minutes=60),
-    )
+    raw_token = create_password_reset_token(subject=str(seed_user))
     token_hash = hash_token(raw_token)
 
     async with session_factory() as session:
@@ -212,11 +213,7 @@ async def seed_expired_password_reset(seed_user: uuid.UUID, session_factory) -> 
     """Create an expired password reset token. Returns the raw JWT."""
     from datetime import timedelta
 
-    raw_token = create_access_token(
-        subject=str(seed_user),
-        extra_claims={"type": "password_reset"},
-        expires_delta=timedelta(minutes=-1),  # already expired
-    )
+    raw_token = create_password_reset_token(subject=str(seed_user))
     token_hash = hash_token(raw_token)
 
     async with session_factory() as session:
